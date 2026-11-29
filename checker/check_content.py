@@ -35,16 +35,47 @@ def find_patterns(text: str) -> dict:
     return found
 
 
-def _transcribe(audio_path: str):
+def _get_model():
+    """טוען את מודל התמלול פעם אחת. זורק ImportError אם faster-whisper לא מותקן."""
     global _model
-    try:
-        from faster_whisper import WhisperModel
-    except ImportError:
-        return None
     if _model is None:
+        from faster_whisper import WhisperModel
+
         size = os.getenv("WHISPER_MODEL", "base")  # small / medium מדויקים יותר אבל איטיים
         _model = WhisperModel(size, device="cpu", compute_type="int8")
-    segments, _info = _model.transcribe(audio_path, beam_size=1)
+    return _model
+
+
+def _load_wav(path: str):
+    """קורא את קובץ הקול (wav, 16 ביט, מונו, 16kHz, כמו ש-ffmpeg מכין) למערך numpy.
+
+    ככה faster-whisper לא צריך לפענח את הקובץ בעצמו. הפענוח שלו נשבר עם גרסאות
+    חדשות של הספרייה av (השגיאה 'metadata_errors').
+    """
+    import wave
+
+    import numpy as np
+
+    with wave.open(path, "rb") as wav:
+        if wav.getsampwidth() != 2:
+            raise ValueError("expected 16-bit PCM wav")
+        frames = wav.readframes(wav.getnframes())
+        channels = wav.getnchannels()
+    audio = np.frombuffer(frames, dtype=np.int16).astype(np.float32) / 32768.0
+    if channels > 1:
+        audio = audio.reshape(-1, channels).mean(axis=1)
+    return audio
+
+
+def _transcribe(audio_path: str):
+    try:
+        model = _get_model()
+    except ImportError:
+        return None
+    audio = _load_wav(audio_path)
+    if audio.size == 0:
+        return ""
+    segments, _info = model.transcribe(audio, beam_size=1)
     return " ".join(seg.text for seg in segments).strip()
 
 

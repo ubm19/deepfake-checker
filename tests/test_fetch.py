@@ -32,3 +32,8 @@ def test_app_run_without_input_asks_for_link():
 
     assert "קישור" in app.run("", None)
     assert "⚠️" in app.run("לא קישור", None)
+
+
+def test_friendly_error_no_video_in_post():
+    msg = friendly_error("ERROR: [twitter] 123: No video could be found in this tweet")
+    assert "לא מצאנו סרטון בפוסט" in msg

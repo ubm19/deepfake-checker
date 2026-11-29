@@ -17,9 +17,8 @@ LOW = 0.2  # מתחת לזה: אין סימנים
 
 ACTIONS = {
     RED: [
-        "לא להעביר הלאה.",
-        "לא ללחוץ על קישורים, לא למלא פרטים ולא להעביר כסף.",
-        "אם נראה שמדובר במישהו שאתם מכירים, להתקשר אליו ישירות ולשאול.",
+        "לא להעביר הלאה כאילו זה אמיתי.",
+        "אם משתפים, לציין שהסרטון נוצר ב-AI.",
     ],
     YELLOW: [
         "לא להעביר הלאה לפני שבודקים.",
@@ -31,17 +30,37 @@ ACTIONS = {
     ],
 }
 
+# נוסף רק כשבדיקת התוכן מצאה דפוסי הונאה (כסף, קישור, דחיפות וכו')
+SCAM_ACTIONS = [
+    "לא ללחוץ על קישורים, לא למלא פרטים ולא להעביר כסף.",
+    "אם נראה שמדובר במישהו שאתם מכירים, להתקשר אליו ישירות ולשאול.",
+]
+
+
+def _actions(color: str, scam: bool) -> list:
+    if not scam:
+        return list(ACTIONS[color])
+    if color == RED:
+        return ["לא להעביר הלאה."] + SCAM_ACTIONS
+    return [ACTIONS[color][0]] + SCAM_ACTIONS + ACTIONS[color][1:]
+
 
 def _score(results: dict, name: str):
     res = results.get(name)
     return None if res is None else res.fake_score
 
 
-def _top_reasons(results: dict, limit: int = 3) -> list:
-    """הסיבות של הבדיקות שהכי בטוחות בעצמן, קודם."""
+def _top_reasons(results: dict, limit: int = 3, min_score: float = None) -> list:
+    """הסיבות של הבדיקות שהכי בטוחות בעצמן, קודם.
+
+    min_score: אם נתון, רק סיבות של בדיקות שהציון שלהן לפחות כזה (כדי שבאדום
+    יופיעו רק הסיבות שמצביעות על זיוף, ולא "אין חתימה" וכדומה).
+    """
     ranked = []
     for res in results.values():
         if not isinstance(res, CheckResult) or not res.reasons:
+            continue
+        if min_score is not None and (res.fake_score is None or res.fake_score < min_score):
             continue
         strength = 0.0 if res.fake_score is None else abs(res.fake_score - 0.5) * 2 * res.confidence
         ranked.append((strength, res.error is None, res.reasons[0]))
@@ -78,5 +97,9 @@ def decide(results: dict) -> Verdict:
     elif color == GREEN and scam:  # לא אמור לקרות לפי הכללים, אבל ליתר ביטחון
         color, headline = YELLOW, "לא מצאנו סימני AI, אבל התוכן נראה כמו הונאה."
 
+    reasons = _top_reasons(results, min_score=MEDIUM) if color == RED else []
+    if not reasons:
+        reasons = _top_reasons(results)
+
     return Verdict(color=color, headline=headline,
-                   reasons=_top_reasons(results), actions=list(ACTIONS[color]))
+                   reasons=reasons, actions=_actions(color, scam))

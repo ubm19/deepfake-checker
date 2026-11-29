@@ -83,3 +83,36 @@ def test_scam_patterns_hebrew():
 
 def test_scam_patterns_innocent_text():
     assert find_patterns("היה יום יפה בחוף, אכלנו אבטיח") == {}
+
+
+def test_red_lists_only_reasons_that_point_to_fake():
+    res = results(image=0.95)
+    res["signature"] = r("signature", None, "אין חתימה")
+    res["source"] = r("source", None, "חפשו את תמונות המפתח")
+    verdict = decide(res)
+    assert verdict.color == RED
+    assert all("אין חתימה" not in x and "חפשו" not in x for x in verdict.reasons)
+
+
+def test_red_without_scam_does_not_say_call_the_person():
+    verdict = decide(results(image=0.95, content=0.1))
+    assert not any("להתקשר" in a for a in verdict.actions)
+    assert any("AI" in a for a in verdict.actions)
+
+
+def test_red_with_scam_warns_about_money_and_calling():
+    actions = " ".join(decide(results(image=0.95, content=0.8)).actions)
+    assert "להתקשר" in actions and "כסף" in actions
+
+
+def test_yellow_with_scam_warns_about_links():
+    verdict = decide(results(content=0.8))
+    assert verdict.color == YELLOW
+    assert any("קישורים" in a for a in verdict.actions)
+
+
+def test_report_names_skipped_checks_in_hebrew():
+    res = results(image=0.95)
+    res["audio"] = CheckResult("audio", None, 0.0, ["לא פעיל"], error="not implemented")
+    md = to_markdown(decide(res), res)
+    assert "ניתוח קול" in md and "audio" not in md

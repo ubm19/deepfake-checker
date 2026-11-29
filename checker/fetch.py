@@ -28,6 +28,8 @@ def is_url(text: str) -> bool:
 def friendly_error(message: str) -> str:
     """מתרגם שגיאה טכנית של yt-dlp להסבר קצר בעברית."""
     m = (message or "").lower()
+    if "no video could be found" in m:
+        return "לא מצאנו סרטון בפוסט הזה (אולי הוא נמחק, או שצריך להתחבר כדי לראות אותו)."
     if any(w in m for w in ("sign in", "login", "log in", "cookies", "private", "authentication")):
         return ("האתר דורש התחברות או שהסרטון פרטי, ולכן לא הצלחנו להוריד אותו. "
                 "נסו קישור אחר לאותו סרטון (למשל מטיקטוק או מ-X).")

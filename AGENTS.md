@@ -1,4 +1,4 @@
-# Instructions for coding agents (Jules, Codex, Cursor, etc.)
+# Instructions for coding agents (Claude, Codex, Cursor, etc.)
 
 This repo is a beginner's project: a Gradio app that checks whether a short video is an AI fake
 and answers in Hebrew with a traffic light (red / yellow / green). The owner is learning to code,
