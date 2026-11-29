@@ -42,12 +42,30 @@ def friendly_error(message: str) -> str:
     return "לא הצלחנו להוריד סרטון מהקישור הזה."
 
 
+POST_FIELDS = ("title", "description", "uploader", "uploader_id", "channel",
+               "upload_date", "timestamp", "webpage_url", "extractor_key", "tags")
+
+
+def summarize_info(info: dict) -> dict:
+    """שומר רק את מה שצריך מהמידע ש-yt-dlp מחזיר על הפוסט (תאריך, כותרת, תיאור, חשבון, תגיות)."""
+    info = info or {}
+    post = {k: info.get(k) for k in POST_FIELDS if info.get(k)}
+    if isinstance(post.get("description"), str):
+        post["description"] = post["description"][:2000]
+    if post.get("tags"):
+        post["tags"] = [str(t) for t in post["tags"]][:30]
+    return post
+
+
 def remove(workdir: str) -> None:
     shutil.rmtree(workdir, ignore_errors=True)
 
 
 def download(url: str):
-    """מוריד את הסרטון. מחזיר (נתיב הקובץ, תיקייה זמנית). בסוף קוראים ל-remove(תיקייה)."""
+    """מוריד את הסרטון. מחזיר (נתיב הקובץ, תיקייה זמנית, מידע על הפוסט).
+
+    בסוף קוראים ל-remove(תיקייה).
+    """
     url = (url or "").strip()
     if not is_url(url):
         raise FetchError("זה לא נראה כמו קישור. העתיקו את הקישור המלא, שמתחיל ב-https://")
@@ -93,4 +111,4 @@ def download(url: str):
             raise FetchError(f"הסרטון ארוך מדי ({int(duration)} שניות). כרגע בודקים סרטונים של עד 10 דקות.")
         raise FetchError("לא הצלחנו להוריד סרטון מהקישור הזה (אולי הוא גדול מדי).")
 
-    return max(files, key=os.path.getsize), workdir
+    return max(files, key=os.path.getsize), workdir, summarize_info(info)
