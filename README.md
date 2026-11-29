@@ -4,6 +4,8 @@ emoji: 🔍
 colorFrom: red
 colorTo: green
 sdk: gradio
+sdk_version: 6.32.0
+python_version: "3.11"
 app_file: app.py
 pinned: false
 ---
@@ -36,6 +38,12 @@ python app.py
 ```
 
 בלי מפתחות האפליקציה עדיין רצה, אבל בלי גלאי ה-AI התשובה תהיה בדרך כלל צהוב.
+
+## פרסום ב-Hugging Face
+
+כל שינוי שנכנס ל-main עולה אוטומטית ל-Space (ראו `.github/workflows/deploy-hf.yml`).
+צריך להגדיר פעם אחת: סוד `HF_TOKEN` ומשתנה `HF_SPACE` בהגדרות של הריפו בגיטהאב,
+ואת המפתחות של Sightengine בהגדרות של ה-Space ב-Hugging Face.
 
 ## בדיקות
 

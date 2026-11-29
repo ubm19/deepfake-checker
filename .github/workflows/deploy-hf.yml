@@ -1,0 +1,26 @@
+# מעלה את האפליקציה ל-Hugging Face Spaces בכל פעם שמשהו נכנס ל-main.
+# רץ רק אחרי שמגדירים בגיטהאב (Settings > Secrets and variables > Actions):
+#   סוד (Secret) בשם HF_TOKEN: טוקן של Hugging Face עם הרשאת Write
+#   משתנה (Variable) בשם HF_SPACE: למשל  my-hf-name/deepfake-checker
+name: deploy to Hugging Face
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  deploy:
+    if: ${{ vars.HF_SPACE != '' }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Push to the Space
+        env:
+          HF_TOKEN: ${{ secrets.HF_TOKEN }}
+          HF_SPACE: ${{ vars.HF_SPACE }}
+        run: |
+          if [ -z "$HF_TOKEN" ]; then echo "Missing secret HF_TOKEN"; exit 1; fi
+          git push --force "https://${HF_SPACE%%/*}:${HF_TOKEN}@huggingface.co/spaces/${HF_SPACE}" HEAD:main
