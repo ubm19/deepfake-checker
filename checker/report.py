@@ -1,0 +1,24 @@
+"""הדוח בעברית שהמשתמש רואה."""
+from .types import Verdict
+
+ICONS = {"אדום": "🔴", "צהוב": "🟡", "ירוק": "🟢"}
+
+
+def to_markdown(verdict: Verdict, results: dict = None) -> str:
+    lines = [f"## {ICONS.get(verdict.color, '')} {verdict.color}: {verdict.headline}", ""]
+    if verdict.reasons:
+        lines.append("**למה:**")
+        lines += [f"{i}. {r}" for i, r in enumerate(verdict.reasons, 1)]
+        lines.append("")
+    if verdict.actions:
+        lines.append("**מה לעשות עכשיו:**")
+        lines += [f"- {a}" for a in verdict.actions]
+        lines.append("")
+    lines.append("_זו הערכה אוטומטית ולא פסק דין. הסרטון נמחק מהשרת בסוף הבדיקה._")
+
+    if results:
+        missing = [r.name for r in results.values() if r.error]
+        if missing:
+            lines.append("")
+            lines.append(f"<sub>בדיקות שלא רצו הפעם: {', '.join(missing)}</sub>")
+    return "\n".join(lines)

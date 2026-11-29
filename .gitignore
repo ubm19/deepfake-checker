@@ -1,0 +1,17 @@
+# סרטונים לא עולים לגיט (פרטיות וזכויות יוצרים)
+tests/videos/
+*.mp4
+*.mov
+*.webm
+*.mkv
+
+# מפתחות סודיים
+.env
+
+# קבצים זמניים
+__pycache__/
+*.pyc
+.pytest_cache/
+results.csv
+flagged/
+.gradio/

@@ -1,0 +1,5 @@
+gradio>=4
+requests
+faster-whisper
+c2pa-python
+python-dotenv

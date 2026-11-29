@@ -1,0 +1,35 @@
+"""מריץ את כל הבדיקות במקביל, מעביר לשופט, ומוחק את הקבצים הזמניים."""
+from concurrent.futures import ThreadPoolExecutor
+
+from . import check_audio, check_content, check_image, check_signature, check_source
+from .judge import decide
+from .preprocess import cleanup, prepare
+from .types import CheckResult
+
+CHECKS = {
+    "signature": check_signature.check,
+    "source": check_source.check,
+    "image": check_image.check,
+    "audio": check_audio.check,
+    "content": check_content.check,
+}
+
+
+def _safe(name, fn, media) -> CheckResult:
+    """בדיקה שנכשלה לא מפילה את כל הדוח."""
+    try:
+        return fn(media)
+    except Exception as exc:
+        return CheckResult(name, None, 0.0, ["הבדיקה נכשלה הפעם."], error=str(exc)[:300])
+
+
+def analyze(video_path: str):
+    """מחזיר (verdict, results). results = {שם בדיקה: CheckResult}."""
+    media = prepare(video_path)
+    try:
+        with ThreadPoolExecutor(max_workers=len(CHECKS)) as pool:
+            futures = {name: pool.submit(_safe, name, fn, media) for name, fn in CHECKS.items()}
+            results = {name: fut.result() for name, fut in futures.items()}
+        return decide(results), results
+    finally:
+        cleanup(media)

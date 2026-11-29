@@ -1,0 +1,34 @@
+# Instructions for coding agents (Jules, Codex, Cursor, etc.)
+
+This repo is a beginner's project: a Gradio app that checks whether a short video is an AI fake
+and answers in Hebrew with a traffic light (red / yellow / green). The owner is learning to code,
+so keep changes small, readable and well commented.
+
+## Architecture
+
+- `checker/preprocess.py` turns a video into `Media` (keyframes + 16 kHz mono wav) with ffmpeg.
+- Five check modules, each exposing `check(media: Media) -> CheckResult`:
+  `check_signature.py`, `check_source.py`, `check_image.py`, `check_audio.py`, `check_content.py`.
+- `checker/judge.py` `decide(results) -> Verdict` maps scores to a color.
+- `checker/report.py` renders the Hebrew report. `checker/pipeline.py` runs everything.
+- `app.py` is the Gradio UI (also the Hugging Face Space entry point).
+
+## Hard rules
+
+1. **The contract.** Every check returns `CheckResult` and never raises. On any failure return
+   `fake_score=None` with an `error` string. `fake_score` is 0 (looks real) to 1 (looks fake).
+2. **User-facing text is Hebrew.** `reasons`, headlines and actions are short, plain Hebrew a
+   non-technical adult understands. Code, comments and commit messages may be English or Hebrew.
+3. **False alarms are the worst bug.** Never make the judge more likely to say red on real videos
+   without numbers from `python run_tests.py` showing false alarms stay at or near zero.
+   "No information" must stay yellow, never green or red.
+4. **No secrets in code.** API keys come only from environment variables
+   (`SIGHTENGINE_API_USER`, `SIGHTENGINE_API_SECRET`, ...). Document new ones in `.env.example`.
+5. **No videos in git.** Test videos live in `tests/videos/`, which is gitignored.
+6. **Free only.** Do not add paid services or dependencies that need a paid plan.
+   New Python packages go in `requirements.txt`, system packages in `packages.txt`.
+7. **Tests.** Run `pytest -q tests` before finishing. Add tests for new logic. Tests must run with
+   no network, no API keys and no videos (mock external calls).
+8. **Small pull requests.** One task per PR, with a short description of what changed and how it
+   was tested. Do not reformat unrelated files.
+9. **Privacy.** Uploaded videos are deleted after each check (`cleanup`). Keep it that way.
