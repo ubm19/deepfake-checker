@@ -33,3 +33,14 @@ def analyze(video_path: str):
         return decide(results), results
     finally:
         cleanup(media)
+
+
+def analyze_url(url: str):
+    """מוריד סרטון מקישור, בודק אותו ומוחק אותו. זורק FetchError עם הודעה בעברית אם ההורדה נכשלה."""
+    from .fetch import download, remove
+
+    video_path, workdir = download(url)
+    try:
+        return analyze(video_path)
+    finally:
+        remove(workdir)

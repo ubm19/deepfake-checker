@@ -3,3 +3,4 @@ requests
 faster-whisper
 c2pa-python
 python-dotenv
+yt-dlp

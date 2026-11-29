@@ -1,3 +1,5 @@
-file,expected,danger_type,source
-example_fake.mp4,מזויף,הונאת השקעות עם מפורסם,קישור לבדיקת עובדות
-example_real.mp4,אמיתי,,קישור למקור המקורי
+url,file,expected,danger_type,source,note
+https://www.tiktok.com/@rachelthecatlovers/video/7531584773500751118,,מזויף,סרטון AI ויראלי (חדשות מזויפות),https://leadstories.com/hoax-alert/2025/07/fact-check-bunnies-trampoline-video.html,ארנבים על טרמפולינה
+https://x.com/BricxNews/status/2090891703591047424,,מזויף,סרטון AI ויראלי (חדשות מזויפות),https://leadstories.com/hoax-alert/2026/08/fact-check-video-of-stunt-resulting-in-car-crash-is-not-real.html,מטפס על גג מקלארן
+https://www.tiktok.com/@the.worldai/video/7673407642051644679,,מזויף,סרטון AI ויראלי (חדשות מזויפות),https://leadstories.com/hoax-alert/2026/08/fact-check-fake-video-shows-helicopter-landing-upside-down-in-a-field.html,מסוק נוחת הפוך
+https://x.com/x_hagbard_x/status/1821270492499923097,,"אמיתי, הקשר שקרי",סרטון אמיתי בהקשר שקרי,https://fullfact.org/politics/old-video-sheffield-protest-2024-shared-recent/,המון רץ בשפילד (צולם ב-2024)

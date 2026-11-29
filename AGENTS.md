@@ -6,6 +6,7 @@ so keep changes small, readable and well commented.
 
 ## Architecture
 
+- `checker/fetch.py` downloads a video from a link with yt-dlp (raises FetchError with a Hebrew message).
 - `checker/preprocess.py` turns a video into `Media` (keyframes + 16 kHz mono wav) with ffmpeg.
 - Five check modules, each exposing `check(media: Media) -> CheckResult`:
   `check_signature.py`, `check_source.py`, `check_image.py`, `check_audio.py`, `check_content.py`.
