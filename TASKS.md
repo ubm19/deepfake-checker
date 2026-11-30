@@ -31,7 +31,7 @@ Hebrew reason that explains what they mean and that metadata is easy to fake.
 Do not produce a fake_score (keep None). Add unit tests with sample ffprobe dictionaries.
 ```
 
-## משימה 3: עוד דפוסי הונאה (שכבה 5)
+## משימה 3: עוד דפוסי הונאה (שכבה 5) ✅
 
 ```
 Read AGENTS.md first. Improve checker/check_content.py find_patterns():
