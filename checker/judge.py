@@ -20,6 +20,12 @@ LOW = 0.2  # מתחת לזה: אין סימנים
 # זיופים, אבל סימן גם 2 מתוך 32 סרטונים אמיתיים. זה מספיק כדי למנוע ירוק, לא כדי להאשים.
 LOCAL = 0.9
 
+# סימן מים גלוי של כלי AI (check_watermark, נותן 0.95 כשהוא מוצא). נמדד על 59 סרטונים:
+# נמצא ב-7 מתוך 26 זיופים, ו-0 מתוך 33 סרטונים אמיתיים. לבד: לפחות צהוב "חשוד".
+# יחד עם עוד גלאי שחושד (Smaug מעל LOCAL, או Sightengine מעל MEDIUM): אדום.
+# ככה אדום תמיד דורש שני סימנים שונים. במדידה: 4 זיופים, 0 סרטונים אמיתיים.
+WATERMARK = 0.9
+
 ACTIONS = {
     RED: [
         "לא להעביר הלאה כאילו זה אמיתי.",
@@ -81,20 +87,33 @@ def _top_reasons(results: dict, limit: int = 3, min_score: float = None) -> list
 
 def decide(results: dict) -> Verdict:
     sig = _score(results, "signature")
+    src = _score(results, "source")  # סימון AI בפוסט עצמו (#ai וכו')
     img = _score(results, "image")
     aud = _score(results, "audio")
     con = _score(results, "content")
     loc = _score(results, "smaug")
+    wm = _score(results, "watermark")
     scam = con is not None and con >= SCAM
+    source = results.get("source")
+    old_post = bool(source and source.details.get("old_post"))
+    ai_label = src is not None and src >= SCAM
     local_suspects = loc is not None and loc >= LOCAL  # רק צהוב, לא אדום (ראו LOCAL למעלה)
+    watermark = wm is not None and wm >= WATERMARK
+    detector_suspects = local_suspects or (img is not None and img >= MEDIUM)
 
     if sig is not None and sig >= 0.9:
         color, headline = RED, "כנראה נוצר ב-AI: בקובץ יש חתימה שאומרת זאת."
+    elif watermark and detector_suspects:
+        color, headline = RED, "כנראה נוצר ב-AI: יש בו סימן מים של כלי AI, וגם גלאי AI חושד בו."
     elif (img is not None and img >= STRONG) or (aud is not None and aud >= STRONG):
         color, headline = RED, "כנראה מזויף."
+    elif watermark:
+        color, headline = YELLOW, "חשוד: בסרטון מופיע סימן מים של כלי ליצירת סרטונים ב-AI."
     elif ((img is not None and img >= MEDIUM) or (aud is not None and aud >= MEDIUM)
           or scam or local_suspects):
         color, headline = YELLOW, "חשוד. כדאי לבדוק לפני שמאמינים או מעבירים הלאה."
+    elif ai_label:
+        color, headline = YELLOW, "מי שפרסם את הסרטון סימן אותו כ-AI."
     elif img is not None and img < LOW and (aud is None or aud < MEDIUM) and (con is None or con < 0.4):
         color, headline = GREEN, "לא מצאנו סימנים לזיוף."
     else:
@@ -104,10 +123,16 @@ def decide(results: dict) -> Verdict:
         headline = "כנראה מזויף, ונראה כמו ניסיון הונאה."
     elif color == GREEN and scam:  # לא אמור לקרות לפי הכללים, אבל ליתר ביטחון
         color, headline = YELLOW, "לא מצאנו סימני AI, אבל התוכן נראה כמו הונאה."
+    elif color == GREEN and old_post:
+        # סרטון אמיתי וישן שמופץ כחדשות של היום: הסכנה היא ההקשר, לא הזיוף
+        color, headline = YELLOW, "לא מצאנו סימני AI, אבל הסרטון ישן. בדקו שלא מציגים אותו כחדשות של היום."
 
     reasons = _top_reasons(results, min_score=MEDIUM) if color == RED else []
     if not reasons:
         reasons = _top_reasons(results)
+    if old_post and color != RED:
+        first = source.reasons[0]  # הסיבה על התאריך תמיד ראשונה ב-check_source
+        reasons = [first] + [r for r in reasons if r != first][:2]
 
     return Verdict(color=color, headline=headline,
                    reasons=reasons, actions=_actions(color, scam))
