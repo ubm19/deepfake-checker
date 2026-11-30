@@ -13,6 +13,15 @@ so keep changes small, readable and well commented.
 - `checker/judge.py` `decide(results) -> Verdict` maps scores to a color.
 - `checker/report.py` renders the Hebrew report. `checker/pipeline.py` runs everything.
 - `app.py` is the Gradio UI (also the Hugging Face Space entry point).
+- `checker/detectors/` holds local open-source AI detectors (no external service, no quota). Each module
+  has the same interface: `NAME`, `REPO`, `REVISION` (pinned commit), `LICENSE`, `REQUIRES`,
+  `score(images) -> list[float]`. Register new ones in `checker/detectors/__init__.py`.
+  `checker/check_local.py` `make_check(name)` turns a detector into a regular check.
+- Experimental checks (`pipeline.EXPERIMENTAL`) run only when `EXPERIMENTAL_CHECKS` asks for them
+  (`run_tests.py` does). Their results are measured, but the judge never sees them until they are
+  calibrated with numbers (rule 3).
+- `.github/workflows/benchmark.yml` runs `run_tests.py` on GitHub in 4 parallel shards and prints a
+  detector comparison (Actions > benchmark > Run workflow). No secrets are used there.
 
 ## Hard rules
 
