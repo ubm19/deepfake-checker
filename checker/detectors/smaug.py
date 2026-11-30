@@ -2,7 +2,7 @@
 
 מודל: https://huggingface.co/abacusai/Smaug-AI-Image-Detector (רישיון Apache-2.0).
 הוא גדול (כ-900MB, כ-1.8GB זיכרון במעבד) ואיטי יותר מ-Detectra. החבילות שלו כבדות (torch,
-transformers, sentence-transformers), ולכן הן בקובץ נפרד: pip install -r requirements-smaug.txt
+transformers, sentence-transformers), ולכן הן בקובץ נפרד, requirements-smaug.txt (ש-requirements.txt כולל).
 
 את קובץ הקוד הקטן שלהם (smaug_image_detect.py) העתקנו לכאן, בדקנו אותו ונעלנו גרסה,
 במקום לייבא קוד שיורד מהאינטרנט בזמן ריצה. ראו smaug_image_detect.py בתיקייה הזו.

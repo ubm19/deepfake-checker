@@ -21,6 +21,7 @@ pinned: false
 | 1 | חתימה דיגיטלית (C2PA) | `checker/check_signature.py` | פעיל |
 | 2 | מקור והקשר (תמונות מפתח לחיפוש הפוך) | `checker/check_source.py` | חצי ידני |
 | 3 | גלאי AI לתמונה (Sightengine) | `checker/check_image.py` | פעיל עם מפתח |
+| 3ב | גלאי AI מקומי (Smaug, בלי שירות חיצוני) | `checker/check_local.py` | פעיל, יכול להדליק רק צהוב |
 | 4 | קול משובט | `checker/check_audio.py` | עוד לא (משימה 1) |
 | 5 | תוכן: תמלול וחיפוש דפוסי הונאה | `checker/check_content.py` | פעיל |
 

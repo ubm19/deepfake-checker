@@ -1,7 +1,7 @@
 # חבילות לגלאי המקומי Smaug (checker/detectors/smaug.py). הן כבדות (torch), ולכן בקובץ נפרד.
-# בקולאב:  pip install -r requirements-smaug.txt
-# במחשב בלי GPU כדאי להתקין קודם torch קטן יותר:
-#   pip install torch torchvision --index-url https://download.pytorch.org/whl/cpu
+# requirements.txt כולל את הקובץ הזה, אז אין צורך להתקין אותו בנפרד.
+# torch בגרסה למעבד רגיל (בלי GPU), קטנה בהרבה. אם torch כבר מותקן (למשל בקולאב), לא מתקינים שוב.
+--extra-index-url https://download.pytorch.org/whl/cpu
 # הגרסאות נעולות לאלה שהמודל נשמר איתן (config_sentence_transformers.json במודל).
 torch>=2.6
 torchvision

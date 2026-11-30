@@ -4,8 +4,9 @@ make_check("detectra") מחזיר פונקציית בדיקה רגילה, עם �
 מקבלת Media, מחזירה CheckResult, ולעולם לא זורקת שגיאה החוצה.
 הגלאים עצמם נמצאים ב-checker/detectors/.
 
-כרגע הבדיקות האלה "ניסיוניות": run_tests.py מריץ ומודד אותן, אבל השופט לא רואה אותן,
-עד שהמספרים יראו שהן לא מדליקות אדום על סרטונים אמיתיים (חוק 3 ב-AGENTS.md).
+גלאי חדש מתחיל כבדיקה "ניסיונית" (pipeline.EXPERIMENTAL): run_tests.py מודד אותו, והשופט לא רואה אותו.
+רק אחרי מדידה הוא עובר לבדיקות הקבועות, עם תפקיד שמתאים למספרים (חוק 3 ב-AGENTS.md).
+כרגע: Smaug קבוע (יכול להדליק רק צהוב), Detectra ניסיוני.
 """
 import time
 
@@ -57,14 +58,16 @@ def make_check(name: str):
 
         score = _combine(scores)
         pct = round(score * 100)
+        # המשתמש לא מכיר את שמות המודלים, אז בסיבה כתוב רק "גלאי AI נוסף". השם נשמר ב-details.
         if score >= 0.85:
-            reason = f"הגלאי {detector.NAME}, שרץ אצלנו, מעריך סבירות גבוהה ({pct}%) שהתמונות נוצרו ב-AI."
+            reason = f"גלאי AI נוסף, שרץ אצלנו, מעריך סבירות גבוהה ({pct}%) שהתמונות נוצרו ב-AI."
         elif score >= 0.5:
-            reason = f"הגלאי {detector.NAME}, שרץ אצלנו, מעריך סבירות בינונית ({pct}%) שהתמונות נוצרו ב-AI."
+            reason = f"גלאי AI נוסף, שרץ אצלנו, מעריך סבירות בינונית ({pct}%) שהתמונות נוצרו ב-AI."
         else:
-            reason = f"הגלאי {detector.NAME}, שרץ אצלנו, לא מצא סימנים חזקים ל-AI ({pct}%)."
+            reason = f"גלאי AI נוסף, שרץ אצלנו, לא מצא סימנים חזקים ל-AI ({pct}%)."
         return CheckResult(name, score, 0.5, [reason],
                            details={"frame_scores": scores, "seconds": round(time.time() - start, 1),
+                                    "detector": detector.NAME,
                                     "model": f"{detector.REPO}@{detector.REVISION[:7]}"})
 
     check.__name__ = f"check_{name}"

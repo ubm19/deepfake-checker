@@ -19,7 +19,8 @@ so keep changes small, readable and well commented.
   `checker/check_local.py` `make_check(name)` turns a detector into a regular check.
 - Experimental checks (`pipeline.EXPERIMENTAL`) run only when `EXPERIMENTAL_CHECKS` asks for them
   (`run_tests.py` does). Their results are measured, but the judge never sees them until they are
-  calibrated with numbers (rule 3).
+  calibrated with numbers (rule 3). Today: `smaug` is a regular check that can only make a video
+  yellow (`judge.LOCAL`), never red on its own; `detectra` is experimental.
 - `.github/workflows/benchmark.yml` runs `run_tests.py` on GitHub in 4 parallel shards and prints a
   detector comparison (Actions > benchmark > Run workflow). No secrets are used there.
 

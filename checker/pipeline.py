@@ -13,6 +13,8 @@ CHECKS = {
     "image": check_image.check,
     "audio": check_audio.check,
     "content": check_content.check,
+    # גלאי AI מקומי (בלי שירות חיצוני). אצל השופט הוא יכול רק להדליק צהוב, לא אדום (judge.LOCAL)
+    "smaug": check_local.make_check("smaug"),
 }
 
 # בדיקות ניסיוניות: גלאים חדשים שעוד לא כוילו. הן רצות רק כשמבקשים אותן במשתנה הסביבה
@@ -20,7 +22,6 @@ CHECKS = {
 # התוצאות שלהן חוזרות ב-results ונמדדות, אבל השופט לא רואה אותן (חוק 3 ב-AGENTS.md).
 EXPERIMENTAL = {
     "detectra": check_local.make_check("detectra"),
-    "smaug": check_local.make_check("smaug"),
 }
 
 

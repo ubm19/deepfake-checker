@@ -37,9 +37,7 @@ jobs:
           path: ~/.cache/huggingface
           key: hf-models-${{ hashFiles('checker/detectors/*.py') }}
       - name: Python packages
-        run: |
-          pip install -q torch torchvision --index-url https://download.pytorch.org/whl/cpu
-          pip install -q -r requirements.txt -r requirements-smaug.txt curl_cffi
+        run: pip install -q -r requirements.txt curl_cffi  # בדיוק מה שהאפליקציה מתקינה
       - name: Run the test videos
         env:
           SHARD: ${{ matrix.shard }}/4

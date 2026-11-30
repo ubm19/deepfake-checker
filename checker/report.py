@@ -9,6 +9,7 @@ CHECK_NAMES = {
     "image": "ניתוח תמונה",
     "audio": "ניתוח קול",
     "content": "ניתוח תוכן",
+    "smaug": "גלאי AI מקומי",
 }
 
 
