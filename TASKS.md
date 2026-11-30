@@ -62,7 +62,7 @@ after. Update tests/test_judge.py so it still passes.
 [paste results.csv here]
 ```
 
-## משימה 5: גלריית תמונות מפתח עם כפתורי חיפוש
+## משימה 5: גלריית תמונות מפתח עם כפתורי חיפוש ✅
 
 ```
 Read AGENTS.md first. In app.py, after a check, show the keyframes from the source check

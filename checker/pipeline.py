@@ -4,6 +4,7 @@ from concurrent.futures import ThreadPoolExecutor
 
 from . import (check_audio, check_content, check_image, check_local, check_signature, check_source,
                check_watermark)
+from .gallery import copy_keyframes
 from .judge import decide
 from .preprocess import cleanup, prepare
 from .types import CheckResult
@@ -44,10 +45,12 @@ def _safe(name, fn, media) -> CheckResult:
         return CheckResult(name, None, 0.0, ["הבדיקה נכשלה הפעם."], error=str(exc)[:300])
 
 
-def analyze(video_path: str, post: dict = None):
+def analyze(video_path: str, post: dict = None, frames_dir: str = None):
     """מחזיר (verdict, results). results = {שם בדיקה: CheckResult}.
 
     post: מידע על הפוסט כשהסרטון הגיע מקישור (ראו fetch.summarize_info).
+    frames_dir: אם נותנים תיקייה, תמונות המפתח מועתקות אליה לפני שהקבצים הזמניים נמחקים
+                (בשביל הגלריה באפליקציה, ראו gallery.py).
     """
     media = prepare(video_path)
     media.post = post or {}
@@ -56,18 +59,21 @@ def analyze(video_path: str, post: dict = None):
         with ThreadPoolExecutor(max_workers=len(checks)) as pool:
             futures = {name: pool.submit(_safe, name, fn, media) for name, fn in checks.items()}
             results = {name: fut.result() for name, fut in futures.items()}
+        if frames_dir:
+            source = results.get("source")
+            copy_keyframes(source.details.get("keyframes") if source else [], frames_dir)
         # השופט מקבל רק את הבדיקות הקבועות. הניסיוניות חוזרות ב-results בשביל המדידה.
         return decide({n: r for n, r in results.items() if n in CHECKS}), results
     finally:
         cleanup(media)
 
 
-def analyze_url(url: str):
+def analyze_url(url: str, frames_dir: str = None):
     """מוריד סרטון מקישור, בודק אותו ומוחק אותו. זורק FetchError עם הודעה בעברית אם ההורדה נכשלה."""
     from .fetch import download, remove
 
     video_path, workdir, post = download(url)
     try:
-        return analyze(video_path, post=post)
+        return analyze(video_path, post=post, frames_dir=frames_dir)
     finally:
         remove(workdir)
