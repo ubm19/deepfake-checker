@@ -15,6 +15,11 @@ MEDIUM = 0.5  # מעל זה: חשד
 SCAM = 0.6  # ציון תוכן שממנו מדליקים צהוב
 LOW = 0.2  # מתחת לזה: אין סימנים
 
+# הגלאי המקומי (Smaug, ראו checker/check_local.py): מעל הסף הזה הסרטון לפחות צהוב "חשוד".
+# הוא אף פעם לא מדליק אדום לבד. נמדד על 58 סרטונים (PR #8): מעל 90% הוא תפס 13 מתוך 26
+# זיופים, אבל סימן גם 2 מתוך 32 סרטונים אמיתיים. זה מספיק כדי למנוע ירוק, לא כדי להאשים.
+LOCAL = 0.9
+
 ACTIONS = {
     RED: [
         "לא להעביר הלאה כאילו זה אמיתי.",
@@ -79,13 +84,16 @@ def decide(results: dict) -> Verdict:
     img = _score(results, "image")
     aud = _score(results, "audio")
     con = _score(results, "content")
+    loc = _score(results, "smaug")
     scam = con is not None and con >= SCAM
+    local_suspects = loc is not None and loc >= LOCAL  # רק צהוב, לא אדום (ראו LOCAL למעלה)
 
     if sig is not None and sig >= 0.9:
         color, headline = RED, "כנראה נוצר ב-AI: בקובץ יש חתימה שאומרת זאת."
     elif (img is not None and img >= STRONG) or (aud is not None and aud >= STRONG):
         color, headline = RED, "כנראה מזויף."
-    elif (img is not None and img >= MEDIUM) or (aud is not None and aud >= MEDIUM) or scam:
+    elif ((img is not None and img >= MEDIUM) or (aud is not None and aud >= MEDIUM)
+          or scam or local_suspects):
         color, headline = YELLOW, "חשוד. כדאי לבדוק לפני שמאמינים או מעבירים הלאה."
     elif img is not None and img < LOW and (aud is None or aud < MEDIUM) and (con is None or con < 0.4):
         color, headline = GREEN, "לא מצאנו סימנים לזיוף."

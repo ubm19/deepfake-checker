@@ -1,7 +1,8 @@
 """מריץ את כל הבדיקות במקביל, מעביר לשופט, ומוחק את הקבצים הזמניים."""
+import os
 from concurrent.futures import ThreadPoolExecutor
 
-from . import check_audio, check_content, check_image, check_signature, check_source
+from . import check_audio, check_content, check_image, check_local, check_signature, check_source
 from .judge import decide
 from .preprocess import cleanup, prepare
 from .types import CheckResult
@@ -12,7 +13,22 @@ CHECKS = {
     "image": check_image.check,
     "audio": check_audio.check,
     "content": check_content.check,
+    # גלאי AI מקומי (בלי שירות חיצוני). אצל השופט הוא יכול רק להדליק צהוב, לא אדום (judge.LOCAL)
+    "smaug": check_local.make_check("smaug"),
 }
+
+# בדיקות ניסיוניות: גלאים חדשים שעוד לא כוילו. הן רצות רק כשמבקשים אותן במשתנה הסביבה
+# EXPERIMENTAL_CHECKS (למשל "detectra,smaug"; run_tests.py עושה את זה לבד).
+# התוצאות שלהן חוזרות ב-results ונמדדות, אבל השופט לא רואה אותן (חוק 3 ב-AGENTS.md).
+EXPERIMENTAL = {
+    "detectra": check_local.make_check("detectra"),
+}
+
+
+def active_checks() -> dict:
+    """הבדיקות שירוצו עכשיו: חמש הקבועות, ועוד הניסיוניות שביקשו."""
+    wanted = [n.strip() for n in os.getenv("EXPERIMENTAL_CHECKS", "").split(",") if n.strip()]
+    return {**CHECKS, **{n: EXPERIMENTAL[n] for n in wanted if n in EXPERIMENTAL}}
 
 
 def _safe(name, fn, media) -> CheckResult:
@@ -27,10 +43,12 @@ def analyze(video_path: str):
     """מחזיר (verdict, results). results = {שם בדיקה: CheckResult}."""
     media = prepare(video_path)
     try:
-        with ThreadPoolExecutor(max_workers=len(CHECKS)) as pool:
-            futures = {name: pool.submit(_safe, name, fn, media) for name, fn in CHECKS.items()}
+        checks = active_checks()
+        with ThreadPoolExecutor(max_workers=len(checks)) as pool:
+            futures = {name: pool.submit(_safe, name, fn, media) for name, fn in checks.items()}
             results = {name: fut.result() for name, fut in futures.items()}
-        return decide(results), results
+        # השופט מקבל רק את הבדיקות הקבועות. הניסיוניות חוזרות ב-results בשביל המדידה.
+        return decide({n: r for n, r in results.items() if n in CHECKS}), results
     finally:
         cleanup(media)
 

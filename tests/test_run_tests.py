@@ -49,3 +49,64 @@ def test_scores_line_shows_every_check():
 def test_check_row_without_link_or_file():
     color, message, results = run_tests.check_row({"url": "", "file": ""})
     assert color is None and results is None and message
+
+
+def test_failed_check_says_why():
+    res = _results()
+    res["image"] = CheckResult("image", None, 0.0, ["גלאי ה-AI לא החזיר תשובה."],
+                               error="Daily usage limit reached")
+    cols = run_tests.score_columns(res)
+    assert cols["errors"] == "תמונה: Daily usage limit reached"  # הקול "לא פעיל עדיין" לא מוצג
+    assert "✗ בדיקה שנכשלה: תמונה: Daily usage limit reached" in run_tests.scores_line(cols)
+
+
+def test_keys_warning(monkeypatch):
+    monkeypatch.delenv("SIGHTENGINE_API_USER", raising=False)
+    assert "תא 2" in run_tests.keys_warning()
+    monkeypatch.setenv("SIGHTENGINE_API_USER", "user")
+    monkeypatch.setenv("SIGHTENGINE_API_SECRET", "secret")
+    assert run_tests.keys_warning() is None
+
+
+def test_shard_splits_rows_without_losing_any():
+    rows = list(range(10))
+    parts = [run_tests.shard(rows, f"{k}/3") for k in (1, 2, 3)]
+    assert sorted(sum(parts, [])) == rows
+    assert run_tests.shard(rows, "") == rows
+
+
+def test_local_detector_columns():
+    res = _results()
+    res["detectra"] = CheckResult("detectra", 0.91, 0.5, ["גבוה"],
+                                  details={"frame_scores": [0.9, 0.92], "seconds": 1.5})
+    cols = run_tests.score_columns(res)
+    assert cols["score_detectra"] == 91 and cols["detectra_frames"] == "90 92"
+    assert cols["detectra_seconds"] == 1.5
+    assert cols["score_smaug"] == "" and cols["smaug_frames"] == ""
+    assert "Detectra 91% (90 92)" in run_tests.scores_line(cols)
+
+
+def test_compare_detectors():
+    rows = [
+        {"expected": "מזויף", "score_detectra": 95},
+        {"expected": "מזויף", "score_detectra": 40},
+        {"expected": "אמיתי", "score_detectra": 10},
+        {"expected": "אמיתי, הקשר שקרי", "score_detectra": 70},
+        {"expected": "אמיתי", "score_detectra": ""},  # לא נבדק: לא נספר
+    ]
+    lines = run_tests.compare_detectors(rows, thresholds=(50, 90))
+    assert lines[0] == "Detectra: 2 זיופים, 2 אמיתיים, AUC 0.75"
+    assert "מעל 50%: תפס 1 מתוך 2 זיופים | סימן בטעות 1 מתוך 2 אמיתיים" in lines[1]
+    assert "מעל 90%: תפס 1 מתוך 2 זיופים | סימן בטעות 0 מתוך 2 אמיתיים" in lines[2]
+    assert not any(line.startswith("Smaug") for line in lines)  # גלאי בלי ציונים לא מוצג
+
+
+def test_summary_reads_numbers_back_from_csv(tmp_path, capsys):
+    path = tmp_path / "results.csv"
+    path.write_text("url,expected,result,score_detectra\n"
+                    "a,מזויף,צהוב,95\nb,אמיתי,צהוב,10\nc,אמיתי,,\n", encoding="utf-8")
+    rows = run_tests.load_results([str(path)])
+    assert rows[0]["score_detectra"] == 95.0 and rows[2]["score_detectra"] == ""
+    run_tests.summary([str(path)])
+    out = capsys.readouterr().out
+    assert "2 סרטונים נבדקו, 1 לא נבדקו" in out and "AUC 1.00" in out
