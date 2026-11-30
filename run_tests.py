@@ -5,7 +5,8 @@
 אפשר גם לשים קובץ ב-tests/videos/ ולכתוב את השם שלו בעמודה file.
 
 להרצה:  python run_tests.py
-התוצאות נשמרות ב-results.csv ומודפסות למסך.
+התוצאות נשמרות ב-results.csv ומודפסות למסך, כולל הציון של כל אחת מחמש הבדיקות,
+כדי שאפשר יהיה לראות למה כל סרטון קיבל את הצבע שלו.
 """
 import csv
 import os
@@ -23,24 +24,64 @@ OUT = "results.csv"
 FAKE = "מזויף"
 RED = "אדום"
 
+# חמש הבדיקות, לפי הסדר שבו הן מודפסות ונשמרות בטבלה
+CHECK_NAMES = {"signature": "חתימה", "source": "מקור", "image": "תמונה",
+               "audio": "קול", "content": "תוכן"}
+
+
+def score_columns(results) -> dict:
+    """הופך את התוצאות של חמש הבדיקות לעמודות בטבלה.
+
+    לכל בדיקה עמודה score_<שם>: הציון באחוזים (0 = נראה אמיתי, 100 = נראה מזויף),
+    או ריק אם לא היה לה מידע. (הקידומת score_ כדי לא לדרוס עמודות של labels.csv, כמו source.)
+    image_frames: הציון של כל תמונה שגלאי ה-AI בדק. patterns: דפוסי ההונאה שנמצאו בדיבור.
+    results=None (הסרטון לא נבדק) מחזיר את אותן עמודות, ריקות.
+    """
+    results = results or {}
+    cols = {}
+    for name in CHECK_NAMES:
+        score = getattr(results.get(name), "fake_score", None)
+        cols[f"score_{name}"] = "" if score is None else round(score * 100)
+    image_details = getattr(results.get("image"), "details", None) or {}
+    cols["image_frames"] = " ".join(str(round(s * 100)) for s in image_details.get("frame_scores", []))
+    content_details = getattr(results.get("content"), "details", None) or {}
+    patterns = content_details.get("patterns") or {}
+    cols["patterns"] = "; ".join(f"{group}: {', '.join(words)}" for group, words in patterns.items())
+    return cols
+
+
+def scores_line(cols: dict) -> str:
+    """שורה קצרה למסך, למשל: "חתימה - | מקור - | תמונה 12% (5 8 12 30) | קול - | תוכן 10%"."""
+    parts = []
+    for name, label in CHECK_NAMES.items():
+        value = cols.get(f"score_{name}", "")
+        text = f"{label} -" if value == "" else f"{label} {value}%"
+        if name == "image" and cols.get("image_frames"):
+            text += f" ({cols['image_frames']})"
+        parts.append(text)
+    line = " | ".join(parts)
+    if cols.get("patterns"):
+        line += f"\n   דפוסי הונאה: {cols['patterns']}"
+    return line
+
 
 def check_row(row):
-    """מחזיר (צבע או None, הודעה)."""
+    """מחזיר (צבע או None, הודעה, תוצאות הבדיקות או None)."""
     file_name = (row.get("file") or "").strip()
     url = (row.get("url") or "").strip()
     path = os.path.join(VIDEOS, file_name) if file_name else ""
     try:
         if path and os.path.exists(path):
-            verdict, _ = analyze(path)
+            verdict, results = analyze(path)
         elif url:
-            verdict, _ = analyze_url(url)
+            verdict, results = analyze_url(url)
         else:
-            return None, "אין קישור ואין קובץ"
-        return verdict.color, verdict.headline
+            return None, "אין קישור ואין קובץ", None
+        return verdict.color, verdict.headline, results
     except FetchError as exc:
-        return None, f"הורדה נכשלה: {exc}"
+        return None, f"הורדה נכשלה: {exc}", None
     except Exception as exc:
-        return None, f"שגיאה: {exc}"
+        return None, f"שגיאה: {exc}", None
 
 
 def main():
@@ -56,19 +97,22 @@ def main():
     real_total = real_false_alarm = 0
     fake_total = fake_caught = 0
     skipped = 0
+    print("בשורת הציונים: 0% = נראה אמיתי, 100% = נראה מזויף, - = אין מידע.\n")
 
     for i, row in enumerate(rows, 1):
         expected = (row.get("expected") or "").strip()
         name = (row.get("file") or row.get("url") or "").strip()
         start = time.time()
-        color, message = check_row(row)
+        color, message, results = check_row(row)
         seconds = round(time.time() - start, 1)
+        cols = score_columns(results)
 
         if color is None:
             skipped += 1
             print(f"{i}. ⚠️  {name}\n   {message}")
         else:
             print(f"{i}. ציפינו ל: {expected} | קיבלנו: {color} ({seconds} שניות)\n   {name}")
+            print(f"   {scores_line(cols)}")
             if expected == FAKE:
                 fake_total += 1
                 caught = color == RED
@@ -80,7 +124,8 @@ def main():
                 real_total += 1
                 real_false_alarm += color == RED
 
-        out_rows.append({**row, "result": color or "", "message": message, "seconds": seconds})
+        out_rows.append({**row, "result": color or "", "message": message, "seconds": seconds,
+                         **cols})
 
     if out_rows:
         with open(OUT, "w", encoding="utf-8-sig", newline="") as fh:
