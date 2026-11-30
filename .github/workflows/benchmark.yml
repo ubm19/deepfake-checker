@@ -52,3 +52,21 @@ jobs:
           name: results-${{ matrix.shard }}
           path: results.csv
           if-no-files-found: ignore
+
+  summary:
+    # מאחד את ארבעת החלקים להשוואה אחת. התוצאה מופיעה בעמוד ההרצה (Summary) ובלוג.
+    needs: videos
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - uses: actions/download-artifact@v4
+        with:
+          path: parts
+      - name: Detector comparison
+        run: |
+          python run_tests.py --summary parts/*/results.csv | tee summary.txt
+          { echo '```'; cat summary.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"

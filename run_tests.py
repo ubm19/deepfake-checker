@@ -139,6 +139,28 @@ def compare_detectors(out_rows: list, thresholds=(50, 65, 80, 90)) -> list:
     return lines
 
 
+def load_results(paths: list) -> list:
+    """קורא כמה קבצי results.csv (למשל מכמה חלקים שרצו במקביל) לרשימה אחת, עם ציונים כמספרים."""
+    rows = []
+    for path in paths:
+        with open(path, encoding="utf-8-sig") as fh:
+            for row in csv.DictReader(fh):
+                for key, value in row.items():
+                    if key.startswith("score_") and value not in ("", None):
+                        row[key] = float(value)
+                rows.append(row)
+    return rows
+
+
+def summary(paths: list) -> None:
+    """python run_tests.py --summary a.csv b.csv ...: השוואת גלאים על כל הקבצים יחד."""
+    rows = load_results(paths)
+    checked = [r for r in rows if r.get("result")]
+    print(f"{len(checked)} סרטונים נבדקו, {len(rows) - len(checked)} לא נבדקו (הורדה נכשלה).")
+    print("\n=== השוואת גלאים (בלי השופט: רק הציון של כל גלאי לבד) ===")
+    print("\n".join(compare_detectors(rows)))
+
+
 def check_row(row):
     """מחזיר (צבע או None, הודעה, תוצאות הבדיקות או None)."""
     file_name = (row.get("file") or "").strip()
@@ -238,4 +260,7 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    if len(sys.argv) > 2 and sys.argv[1] == "--summary":
+        summary(sys.argv[2:])
+    else:
+        main()

@@ -99,3 +99,14 @@ def test_compare_detectors():
     assert "מעל 50%: תפס 1 מתוך 2 זיופים | סימן בטעות 1 מתוך 2 אמיתיים" in lines[1]
     assert "מעל 90%: תפס 1 מתוך 2 זיופים | סימן בטעות 0 מתוך 2 אמיתיים" in lines[2]
     assert not any(line.startswith("Smaug") for line in lines)  # גלאי בלי ציונים לא מוצג
+
+
+def test_summary_reads_numbers_back_from_csv(tmp_path, capsys):
+    path = tmp_path / "results.csv"
+    path.write_text("url,expected,result,score_detectra\n"
+                    "a,מזויף,צהוב,95\nb,אמיתי,צהוב,10\nc,אמיתי,,\n", encoding="utf-8")
+    rows = run_tests.load_results([str(path)])
+    assert rows[0]["score_detectra"] == 95.0 and rows[2]["score_detectra"] == ""
+    run_tests.summary([str(path)])
+    out = capsys.readouterr().out
+    assert "2 סרטונים נבדקו, 1 לא נבדקו" in out and "AUC 1.00" in out
