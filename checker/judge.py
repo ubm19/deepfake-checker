@@ -20,6 +20,12 @@ LOW = 0.2  # מתחת לזה: אין סימנים
 # זיופים, אבל סימן גם 2 מתוך 32 סרטונים אמיתיים. זה מספיק כדי למנוע ירוק, לא כדי להאשים.
 LOCAL = 0.9
 
+# סימן מים גלוי של כלי AI (check_watermark, נותן 0.95 כשהוא מוצא). נמדד על 59 סרטונים:
+# נמצא ב-7 מתוך 26 זיופים, ו-0 מתוך 33 סרטונים אמיתיים. לבד: לפחות צהוב "חשוד".
+# יחד עם עוד גלאי שחושד (Smaug מעל LOCAL, או Sightengine מעל MEDIUM): אדום.
+# ככה אדום תמיד דורש שני סימנים שונים. במדידה: 4 זיופים, 0 סרטונים אמיתיים.
+WATERMARK = 0.9
+
 ACTIONS = {
     RED: [
         "לא להעביר הלאה כאילו זה אמיתי.",
@@ -86,16 +92,23 @@ def decide(results: dict) -> Verdict:
     aud = _score(results, "audio")
     con = _score(results, "content")
     loc = _score(results, "smaug")
+    wm = _score(results, "watermark")
     scam = con is not None and con >= SCAM
     source = results.get("source")
     old_post = bool(source and source.details.get("old_post"))
     ai_label = src is not None and src >= SCAM
     local_suspects = loc is not None and loc >= LOCAL  # רק צהוב, לא אדום (ראו LOCAL למעלה)
+    watermark = wm is not None and wm >= WATERMARK
+    detector_suspects = local_suspects or (img is not None and img >= MEDIUM)
 
     if sig is not None and sig >= 0.9:
         color, headline = RED, "כנראה נוצר ב-AI: בקובץ יש חתימה שאומרת זאת."
+    elif watermark and detector_suspects:
+        color, headline = RED, "כנראה נוצר ב-AI: יש בו סימן מים של כלי AI, וגם גלאי AI חושד בו."
     elif (img is not None and img >= STRONG) or (aud is not None and aud >= STRONG):
         color, headline = RED, "כנראה מזויף."
+    elif watermark:
+        color, headline = YELLOW, "חשוד: בסרטון מופיע סימן מים של כלי ליצירת סרטונים ב-AI."
     elif ((img is not None and img >= MEDIUM) or (aud is not None and aud >= MEDIUM)
           or scam or local_suspects):
         color, headline = YELLOW, "חשוד. כדאי לבדוק לפני שמאמינים או מעבירים הלאה."

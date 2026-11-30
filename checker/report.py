@@ -10,6 +10,7 @@ CHECK_NAMES = {
     "audio": "ניתוח קול",
     "content": "ניתוח תוכן",
     "smaug": "גלאי AI מקומי",
+    "watermark": "סימן מים",
 }
 
 

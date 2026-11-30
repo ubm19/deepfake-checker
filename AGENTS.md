@@ -20,9 +20,11 @@ so keep changes small, readable and well commented.
 - Experimental checks (`pipeline.EXPERIMENTAL`) run only when `EXPERIMENTAL_CHECKS` asks for them
   (`run_tests.py` does). Their results are measured, but the judge never sees them until they are
   calibrated with numbers (rule 3). Today: `smaug` is a regular check that can only make a video
-  yellow (`judge.LOCAL`), never red on its own; `detectra` is experimental.
-- More experimental checks: `check_watermark.py` (OCR with rapidocr for visible AI-tool watermarks such as
-  "Sora", "Veo", "KlingAI"; nothing found = no information) and `checker/audio_detectors/` (local AI-voice
+  yellow (`judge.LOCAL`), never red on its own; `watermark` is regular: alone it gives yellow, and
+  red only together with another detector (`judge.WATERMARK`); `detectra`, `tropa` and `voiceguard`
+  are experimental.
+- `check_watermark.py`: OCR with rapidocr for visible AI-tool watermarks such as "Sora", "Veo", "KlingAI"
+  (nothing found = no information). Experimental: `checker/audio_detectors/` (local AI-voice
   detectors, same interface as `checker/detectors/` but `score(audio) -> float`), run through
   `check_audio.make_check(name)`. The regular `audio` check still returns None until calibrated.
 - `.github/workflows/benchmark.yml` runs `run_tests.py` on GitHub in 4 parallel shards and prints a

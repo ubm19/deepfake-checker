@@ -147,3 +147,29 @@ def test_low_local_score_changes_nothing():
 def test_local_detector_without_answer_changes_nothing():
     res = with_local(None, image=0.05, content=0.1)
     assert decide(res).color == GREEN
+
+
+# --- סימן מים של כלי AI: לבד צהוב, עם עוד גלאי שחושד אדום ---
+
+def with_watermark(local=None, **scores):
+    res = with_local(local, **scores)
+    res["watermark"] = r("watermark", 0.95, "בסרטון מופיע סימן המים של Sora", confidence=0.9)
+    return res
+
+
+def test_watermark_alone_is_yellow():
+    verdict = decide(with_watermark(image=0.05, content=0.1))  # בלי הסימן זה היה ירוק
+    assert verdict.color == YELLOW and "סימן מים" in verdict.headline
+    assert decide(with_watermark()).color == YELLOW  # גם בלי Sightengine בכלל
+
+
+def test_watermark_with_another_detector_is_red():
+    verdict = decide(with_watermark(local=0.95))
+    assert verdict.color == RED and "סימן מים" in verdict.headline
+    assert any("Sora" in reason for reason in verdict.reasons)
+    assert decide(with_watermark(image=0.6)).color == RED
+
+
+def test_red_always_needs_two_different_signals():
+    assert decide(with_local(0.99)).color == YELLOW  # Smaug לבד
+    assert decide(with_watermark(local=0.5, image=0.3)).color == YELLOW  # סימן מים + גלאים שלא חושדים

@@ -16,6 +16,8 @@ CHECKS = {
     "content": check_content.check,
     # גלאי AI מקומי (בלי שירות חיצוני). אצל השופט הוא יכול רק להדליק צהוב, לא אדום (judge.LOCAL)
     "smaug": check_local.make_check("smaug"),
+    # סימן מים גלוי של כלי AI. לבד: צהוב. יחד עם עוד גלאי שחושד: אדום (judge.WATERMARK)
+    "watermark": check_watermark.check,
 }
 
 # בדיקות ניסיוניות: גלאים חדשים שעוד לא כוילו. הן רצות רק כשמבקשים אותן במשתנה הסביבה
@@ -23,7 +25,6 @@ CHECKS = {
 # התוצאות שלהן חוזרות ב-results ונמדדות, אבל השופט לא רואה אותן (חוק 3 ב-AGENTS.md).
 EXPERIMENTAL = {
     "detectra": check_local.make_check("detectra"),
-    "watermark": check_watermark.check,  # סימן מים גלוי של כלי AI (OCR)
     "tropa": check_audio.make_check("tropa"),  # גלאי קול AI
     "voiceguard": check_audio.make_check("voiceguard"),  # גלאי קול AI, קל ומהיר
 }
