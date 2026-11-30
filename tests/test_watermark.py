@@ -95,6 +95,7 @@ def test_check_with_fake_ocr(monkeypatch, tmp_path):
             self.scores = [0.99] * len(txts)
             self.boxes = [[[0, 0], [50, 0], [50, 20], [0, 20]]] * len(txts)
 
+    monkeypatch.setattr(check_watermark, "REQUIRES", ("cv2",))  # ה-OCR מזויף, לא צריך את rapidocr
     monkeypatch.setattr(check_watermark, "_get_engine", lambda: lambda image: FakeOutput(["Hailuo AI"]))
     paths = []
     for i in range(3):
@@ -112,6 +113,7 @@ def test_nothing_found_is_no_information(monkeypatch, tmp_path):
     class Empty:
         txts = None
 
+    monkeypatch.setattr(check_watermark, "REQUIRES", ("cv2",))
     monkeypatch.setattr(check_watermark, "_get_engine", lambda: lambda image: Empty())
     path = tmp_path / "f.jpg"
     cv2.imwrite(str(path), np.zeros((400, 300, 3), dtype=np.uint8))
