@@ -28,6 +28,22 @@ RED = "אדום"
 CHECK_NAMES = {"signature": "חתימה", "source": "מקור", "image": "תמונה",
                "audio": "קול", "content": "תוכן"}
 
+# שגיאות שהן מצב קבוע ולא תקלה (בדיקה שעוד לא נבנתה). לא מדפיסים אותן בכל שורה.
+KNOWN_ERRORS = ("not implemented",)
+
+# כאן נשמרים הציונים של Sightengine לכל תמונה (רק מספרים), כדי שהרצה חוזרת על אותם
+# סרטונים לא תבזבז את המכסה החינמית. ראו checker/check_image.py.
+DEFAULT_CACHE = os.path.join(os.path.expanduser("~"), ".cache", "deepfake-checker",
+                             "sightengine.json")
+
+
+def keys_warning():
+    """מחזיר אזהרה אם המפתחות של Sightengine לא נטענו, אחרת None."""
+    if os.getenv("SIGHTENGINE_API_USER") and os.getenv("SIGHTENGINE_API_SECRET"):
+        return None
+    return ("⚠️  המפתחות של Sightengine לא נטענו, אז בדיקת התמונה לא תרוץ והכול ייצא צהוב.\n"
+            "   ב-Colab: מריצים את תא 2 (המפתחות) ואז שוב את התא הזה.")
+
 
 def score_columns(results) -> dict:
     """הופך את התוצאות של חמש הבדיקות לעמודות בטבלה.
@@ -47,6 +63,13 @@ def score_columns(results) -> dict:
     content_details = getattr(results.get("content"), "details", None) or {}
     patterns = content_details.get("patterns") or {}
     cols["patterns"] = "; ".join(f"{group}: {', '.join(words)}" for group, words in patterns.items())
+    # למה בדיקה לא נתנה ציון (למשל: חסרים מפתחות, נגמרה המכסה, התמלול נכשל)
+    errors = []
+    for name, label in CHECK_NAMES.items():
+        error = getattr(results.get(name), "error", None)
+        if error and not any(known in error for known in KNOWN_ERRORS):
+            errors.append(f"{label}: {error[:120]}")
+    cols["errors"] = "; ".join(errors)
     return cols
 
 
@@ -62,6 +85,8 @@ def scores_line(cols: dict) -> str:
     line = " | ".join(parts)
     if cols.get("patterns"):
         line += f"\n   דפוסי הונאה: {cols['patterns']}"
+    if cols.get("errors"):
+        line += f"\n   ✗ בדיקה שנכשלה: {cols['errors']}"
     return line
 
 
@@ -97,6 +122,10 @@ def main():
     real_total = real_false_alarm = 0
     fake_total = fake_caught = 0
     skipped = 0
+    os.environ.setdefault("SIGHTENGINE_CACHE", DEFAULT_CACHE)  # חוסך במכסה בהרצות חוזרות
+    warning = keys_warning()
+    if warning:
+        print(warning + "\n")
     print("בשורת הציונים: 0% = נראה אמיתי, 100% = נראה מזויף, - = אין מידע.\n")
 
     for i, row in enumerate(rows, 1):

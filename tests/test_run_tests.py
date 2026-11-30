@@ -49,3 +49,20 @@ def test_scores_line_shows_every_check():
 def test_check_row_without_link_or_file():
     color, message, results = run_tests.check_row({"url": "", "file": ""})
     assert color is None and results is None and message
+
+
+def test_failed_check_says_why():
+    res = _results()
+    res["image"] = CheckResult("image", None, 0.0, ["גלאי ה-AI לא החזיר תשובה."],
+                               error="Daily usage limit reached")
+    cols = run_tests.score_columns(res)
+    assert cols["errors"] == "תמונה: Daily usage limit reached"  # הקול "לא פעיל עדיין" לא מוצג
+    assert "✗ בדיקה שנכשלה: תמונה: Daily usage limit reached" in run_tests.scores_line(cols)
+
+
+def test_keys_warning(monkeypatch):
+    monkeypatch.delenv("SIGHTENGINE_API_USER", raising=False)
+    assert "תא 2" in run_tests.keys_warning()
+    monkeypatch.setenv("SIGHTENGINE_API_USER", "user")
+    monkeypatch.setenv("SIGHTENGINE_API_SECRET", "secret")
+    assert run_tests.keys_warning() is None
