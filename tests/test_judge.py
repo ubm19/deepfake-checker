@@ -116,3 +116,34 @@ def test_report_names_skipped_checks_in_hebrew():
     res["audio"] = CheckResult("audio", None, 0.0, ["לא פעיל"], error="not implemented")
     md = to_markdown(decide(res), res)
     assert "ניתוח קול" in md and "audio" not in md
+
+
+# --- הגלאי המקומי (smaug): יכול להדליק רק צהוב, אף פעם לא אדום לבד ---
+
+def with_local(score, **scores):
+    res = results(**scores)
+    res["smaug"] = r("smaug", score, "גלאי AI נוסף", confidence=0.5)
+    return res
+
+
+def test_local_detector_blocks_green():
+    # בלי הגלאי המקומי זה היה ירוק (התמונה נקייה). עכשיו: צהוב "חשוד"
+    assert decide(results(image=0.05, content=0.1)).color == GREEN
+    verdict = decide(with_local(0.95, image=0.05, content=0.1))
+    assert verdict.color == YELLOW and verdict.headline.startswith("חשוד")
+
+
+def test_local_detector_alone_is_never_red():
+    assert decide(with_local(1.0)).color == YELLOW
+    assert decide(with_local(1.0, image=0.4)).color == YELLOW
+    assert decide(with_local(1.0, image=0.1, content=0.1)).color == YELLOW
+
+
+def test_low_local_score_changes_nothing():
+    assert decide(with_local(0.5, image=0.05, content=0.1)).color == GREEN
+    assert decide(with_local(0.1, image=0.9)).color == RED  # אדום עדיין רק מהבדיקות הקודמות
+
+
+def test_local_detector_without_answer_changes_nothing():
+    res = with_local(None, image=0.05, content=0.1)
+    assert decide(res).color == GREEN
