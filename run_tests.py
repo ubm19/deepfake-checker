@@ -5,6 +5,9 @@
 אפשר גם לשים קובץ ב-tests/videos/ ולכתוב את השם שלו בעמודה file.
 
 להרצה:  python run_tests.py
+הרצה של חלק מהרשימה (למשל בכמה מחשבים במקביל):  SHARD=2/4 python run_tests.py
+הגלאים המקומיים (checker/detectors) רצים אוטומטית אם החבילות שלהם מותקנות, ובסוף
+מודפסת השוואה ביניהם: כמה זיופים כל גלאי תופס, וכמה סרטונים אמיתיים הוא מסמן בטעות.
 התוצאות נשמרות ב-results.csv ומודפסות למסך, כולל הציון של כל אחת מחמש הבדיקות,
 כדי שאפשר יהיה לראות למה כל סרטון קיבל את הצבע שלו.
 """
@@ -14,6 +17,7 @@ import sys
 import time
 from collections import defaultdict
 
+from checker import detectors
 from checker.fetch import FetchError
 from checker.pipeline import analyze, analyze_url
 
@@ -24,12 +28,15 @@ OUT = "results.csv"
 FAKE = "מזויף"
 RED = "אדום"
 
-# חמש הבדיקות, לפי הסדר שבו הן מודפסות ונשמרות בטבלה
+# הבדיקות, לפי הסדר שבו הן מודפסות ונשמרות בטבלה: חמש הקבועות ואז הגלאים המקומיים (ניסיוניים)
 CHECK_NAMES = {"signature": "חתימה", "source": "מקור", "image": "תמונה",
-               "audio": "קול", "content": "תוכן"}
+               "audio": "קול", "content": "תוכן", "detectra": "Detectra", "smaug": "Smaug"}
 
-# שגיאות שהן מצב קבוע ולא תקלה (בדיקה שעוד לא נבנתה). לא מדפיסים אותן בכל שורה.
-KNOWN_ERRORS = ("not implemented",)
+# הגלאים שמשווים ביניהם בסוף ההרצה (Sightengine וגם הגלאים המקומיים)
+DETECTOR_NAMES = ("image", "detectra", "smaug")
+
+# שגיאות שהן מצב קבוע ולא תקלה (בדיקה שעוד לא נבנתה, גלאי שלא מותקן). לא מדפיסים אותן בכל שורה.
+KNOWN_ERRORS = ("not implemented", "not installed")
 
 # כאן נשמרים הציונים של Sightengine לכל תמונה (רק מספרים), כדי שהרצה חוזרת על אותם
 # סרטונים לא תבזבז את המכסה החינמית. ראו checker/check_image.py.
@@ -58,8 +65,11 @@ def score_columns(results) -> dict:
     for name in CHECK_NAMES:
         score = getattr(results.get(name), "fake_score", None)
         cols[f"score_{name}"] = "" if score is None else round(score * 100)
-    image_details = getattr(results.get("image"), "details", None) or {}
-    cols["image_frames"] = " ".join(str(round(s * 100)) for s in image_details.get("frame_scores", []))
+    for name in DETECTOR_NAMES:  # הציון של כל תמונה, ולגלאים המקומיים גם כמה שניות לקח
+        details = getattr(results.get(name), "details", None) or {}
+        cols[f"{name}_frames"] = " ".join(str(round(s * 100)) for s in details.get("frame_scores", []))
+        if name != "image":
+            cols[f"{name}_seconds"] = details.get("seconds", "")
     content_details = getattr(results.get("content"), "details", None) or {}
     patterns = content_details.get("patterns") or {}
     cols["patterns"] = "; ".join(f"{group}: {', '.join(words)}" for group, words in patterns.items())
@@ -79,8 +89,8 @@ def scores_line(cols: dict) -> str:
     for name, label in CHECK_NAMES.items():
         value = cols.get(f"score_{name}", "")
         text = f"{label} -" if value == "" else f"{label} {value}%"
-        if name == "image" and cols.get("image_frames"):
-            text += f" ({cols['image_frames']})"
+        if cols.get(f"{name}_frames"):
+            text += f" ({cols[f'{name}_frames']})"
         parts.append(text)
     line = " | ".join(parts)
     if cols.get("patterns"):
@@ -88,6 +98,45 @@ def scores_line(cols: dict) -> str:
     if cols.get("errors"):
         line += f"\n   ✗ בדיקה שנכשלה: {cols['errors']}"
     return line
+
+
+def shard(rows: list, spec: str) -> list:
+    """SHARD="2/4": מחזיר את החלק השני מתוך ארבעה (שורות 2, 6, 10, ...). ריק = כל השורות."""
+    if not spec:
+        return rows
+    k, n = (int(x) for x in spec.split("/"))
+    return rows[k - 1::n]
+
+
+def _auc(fakes: list, reals: list):
+    """הסיכוי שזיוף אקראי יקבל ציון גבוה יותר מסרטון אמיתי אקראי. 1 = מושלם, 0.5 = ניחוש."""
+    if not fakes or not reals:
+        return None
+    wins = sum(1.0 if f > r else 0.5 if f == r else 0.0 for f in fakes for r in reals)
+    return wins / (len(fakes) * len(reals))
+
+
+def compare_detectors(out_rows: list, thresholds=(50, 65, 80, 90)) -> list:
+    """שורות טקסט שמשוות בין הגלאים: בכל סף, כמה זיופים נתפסו וכמה אמיתיים סומנו בטעות."""
+    lines = []
+    for name in DETECTOR_NAMES:
+        fakes, reals = [], []
+        for row in out_rows:
+            value = row.get(f"score_{name}", "")
+            if value == "":
+                continue
+            (fakes if (row.get("expected") or "").strip() == FAKE else reals).append(value)
+        if not fakes and not reals:
+            continue
+        auc = _auc(fakes, reals)
+        auc_text = "-" if auc is None else f"{auc:.2f}"
+        lines.append(f"{CHECK_NAMES[name]}: {len(fakes)} זיופים, {len(reals)} אמיתיים, AUC {auc_text}")
+        for t in thresholds:
+            caught = sum(v >= t for v in fakes)
+            false = sum(v >= t for v in reals)
+            lines.append(f"   מעל {t}%: תפס {caught} מתוך {len(fakes)} זיופים | "
+                         f"סימן בטעות {false} מתוך {len(reals)} אמיתיים")
+    return lines
 
 
 def check_row(row):
@@ -116,6 +165,7 @@ def main():
     with open(LABELS, encoding="utf-8-sig") as fh:
         rows = [r for r in csv.DictReader(fh)
                 if (r.get("url") or "").strip() or (r.get("file") or "").strip()]
+    rows = shard(rows, os.getenv("SHARD", ""))
 
     out_rows = []
     by_type = defaultdict(lambda: {"total": 0, "caught": 0})
@@ -126,6 +176,13 @@ def main():
     warning = keys_warning()
     if warning:
         print(warning + "\n")
+    # הגלאים המקומיים רצים אם החבילות שלהם מותקנות (השופט לא רואה אותם, רק המדידה)
+    os.environ.setdefault("EXPERIMENTAL_CHECKS", ",".join(detectors.installed()))
+    for name in detectors.DETECTORS:
+        missing = detectors.missing_packages(name)
+        status = "פעיל" if not missing else "לא מותקן (חסר: " + ", ".join(missing) + ")"
+        print(f"גלאי מקומי {CHECK_NAMES[name]}: {status}")
+    print()
     print("בשורת הציונים: 0% = נראה אמיתי, 100% = נראה מזויף, - = אין מידע.\n")
 
     for i, row in enumerate(rows, 1):
@@ -173,6 +230,10 @@ def main():
         print(f"זיופים שנתפסו (אדום): {fake_caught} מתוך {fake_total}")
         for kind, s in sorted(by_type.items()):
             print(f"   {kind}: {s['caught']} מתוך {s['total']}")
+    comparison = compare_detectors(out_rows)
+    if comparison:
+        print("\n=== השוואת גלאים (בלי השופט: רק הציון של כל גלאי לבד) ===")
+        print("\n".join(comparison))
     print(f"התוצאות המלאות נשמרו ב-{OUT}")
 
 

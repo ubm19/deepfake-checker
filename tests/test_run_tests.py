@@ -66,3 +66,36 @@ def test_keys_warning(monkeypatch):
     monkeypatch.setenv("SIGHTENGINE_API_USER", "user")
     monkeypatch.setenv("SIGHTENGINE_API_SECRET", "secret")
     assert run_tests.keys_warning() is None
+
+
+def test_shard_splits_rows_without_losing_any():
+    rows = list(range(10))
+    parts = [run_tests.shard(rows, f"{k}/3") for k in (1, 2, 3)]
+    assert sorted(sum(parts, [])) == rows
+    assert run_tests.shard(rows, "") == rows
+
+
+def test_local_detector_columns():
+    res = _results()
+    res["detectra"] = CheckResult("detectra", 0.91, 0.5, ["גבוה"],
+                                  details={"frame_scores": [0.9, 0.92], "seconds": 1.5})
+    cols = run_tests.score_columns(res)
+    assert cols["score_detectra"] == 91 and cols["detectra_frames"] == "90 92"
+    assert cols["detectra_seconds"] == 1.5
+    assert cols["score_smaug"] == "" and cols["smaug_frames"] == ""
+    assert "Detectra 91% (90 92)" in run_tests.scores_line(cols)
+
+
+def test_compare_detectors():
+    rows = [
+        {"expected": "מזויף", "score_detectra": 95},
+        {"expected": "מזויף", "score_detectra": 40},
+        {"expected": "אמיתי", "score_detectra": 10},
+        {"expected": "אמיתי, הקשר שקרי", "score_detectra": 70},
+        {"expected": "אמיתי", "score_detectra": ""},  # לא נבדק: לא נספר
+    ]
+    lines = run_tests.compare_detectors(rows, thresholds=(50, 90))
+    assert lines[0] == "Detectra: 2 זיופים, 2 אמיתיים, AUC 0.75"
+    assert "מעל 50%: תפס 1 מתוך 2 זיופים | סימן בטעות 1 מתוך 2 אמיתיים" in lines[1]
+    assert "מעל 90%: תפס 1 מתוך 2 זיופים | סימן בטעות 0 מתוך 2 אמיתיים" in lines[2]
+    assert not any(line.startswith("Smaug") for line in lines)  # גלאי בלי ציונים לא מוצג

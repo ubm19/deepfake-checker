@@ -4,3 +4,6 @@ faster-whisper
 c2pa-python
 python-dotenv
 yt-dlp
+onnxruntime
+huggingface_hub
+pillow
