@@ -19,7 +19,7 @@ from collections import defaultdict
 
 from checker import detectors
 from checker.fetch import FetchError
-from checker.pipeline import analyze, analyze_url
+from checker.pipeline import EXPERIMENTAL, analyze, analyze_url
 
 LABELS = os.path.join("tests", "labels.csv")
 VIDEOS = os.path.join("tests", "videos")
@@ -30,10 +30,14 @@ RED = "אדום"
 
 # הבדיקות, לפי הסדר שבו הן מודפסות ונשמרות בטבלה: חמש הקבועות ואז הגלאים המקומיים (ניסיוניים)
 CHECK_NAMES = {"signature": "חתימה", "source": "מקור", "image": "תמונה",
-               "audio": "קול", "content": "תוכן", "detectra": "Detectra", "smaug": "Smaug"}
+               "audio": "קול", "content": "תוכן", "detectra": "Detectra", "smaug": "Smaug",
+               "watermark": "סימן מים", "tropa": "קול Tropa", "voiceguard": "קול VoiceGuard"}
 
 # הגלאים שמשווים ביניהם בסוף ההרצה (Sightengine וגם הגלאים המקומיים)
-DETECTOR_NAMES = ("image", "detectra", "smaug")
+DETECTOR_NAMES = ("image", "detectra", "smaug", "watermark", "tropa", "voiceguard")
+
+# בדיקות של "נמצא / לא נמצא": אם לא נמצא כלום אין ציון (אין מידע), אבל בהשוואה זה נספר "לא נתפס"
+PRESENCE_CHECKS = ("watermark",)
 
 # שגיאות שהן מצב קבוע ולא תקלה (בדיקה שעוד לא נבנתה, גלאי שלא מותקן). לא מדפיסים אותן בכל שורה.
 KNOWN_ERRORS = ("not implemented", "not installed")
@@ -70,6 +74,11 @@ def score_columns(results) -> dict:
         cols[f"{name}_frames"] = " ".join(str(round(s * 100)) for s in details.get("frame_scores", []))
         if name != "image":
             cols[f"{name}_seconds"] = details.get("seconds", "")
+    for name in PRESENCE_CHECKS:  # האם הבדיקה רצה בלי שגיאה (גם אם לא מצאה כלום)
+        res = results.get(name)
+        cols[f"{name}_ran"] = "1" if res is not None and res.error is None else ""
+    marks = (getattr(results.get("watermark"), "details", None) or {}).get("marks") or {}
+    cols["watermark_marks"] = " ".join(f"{name}:{n}" for name, n in marks.items())  # כלי:מספר תמונות
     content_details = getattr(results.get("content"), "details", None) or {}
     patterns = content_details.get("patterns") or {}
     cols["patterns"] = "; ".join(f"{group}: {', '.join(words)}" for group, words in patterns.items())
@@ -91,6 +100,8 @@ def scores_line(cols: dict) -> str:
         text = f"{label} -" if value == "" else f"{label} {value}%"
         if cols.get(f"{name}_frames"):
             text += f" ({cols[f'{name}_frames']})"
+        if name == "watermark" and cols.get("watermark_marks"):
+            text += f" ({cols['watermark_marks']})"
         parts.append(text)
     line = " | ".join(parts)
     if cols.get("patterns"):
@@ -123,6 +134,8 @@ def compare_detectors(out_rows: list, thresholds=(50, 65, 80, 90)) -> list:
         fakes, reals = [], []
         for row in out_rows:
             value = row.get(f"score_{name}", "")
+            if value == "" and name in PRESENCE_CHECKS and str(row.get(f"{name}_ran", "")) == "1":
+                value = 0  # הבדיקה רצה ולא מצאה כלום: בהשוואה זה "לא נתפס"
             if value == "":
                 continue
             (fakes if (row.get("expected") or "").strip() == FAKE else reals).append(value)
@@ -199,7 +212,8 @@ def main():
     if warning:
         print(warning + "\n")
     # הגלאים המקומיים רצים אם החבילות שלהם מותקנות (השופט לא רואה אותם, רק המדידה)
-    os.environ.setdefault("EXPERIMENTAL_CHECKS", ",".join(detectors.installed()))
+    # כל הבדיקות הניסיוניות. מה שלא מותקן מחזיר "not installed" ולא מודפס בכל שורה.
+    os.environ.setdefault("EXPERIMENTAL_CHECKS", ",".join(EXPERIMENTAL))
     for name in detectors.DETECTORS:
         missing = detectors.missing_packages(name)
         status = "פעיל" if not missing else "לא מותקן (חסר: " + ", ".join(missing) + ")"

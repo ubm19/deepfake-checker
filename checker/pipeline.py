@@ -2,7 +2,8 @@
 import os
 from concurrent.futures import ThreadPoolExecutor
 
-from . import check_audio, check_content, check_image, check_local, check_signature, check_source
+from . import (check_audio, check_content, check_image, check_local, check_signature, check_source,
+               check_watermark)
 from .judge import decide
 from .preprocess import cleanup, prepare
 from .types import CheckResult
@@ -22,6 +23,9 @@ CHECKS = {
 # התוצאות שלהן חוזרות ב-results ונמדדות, אבל השופט לא רואה אותן (חוק 3 ב-AGENTS.md).
 EXPERIMENTAL = {
     "detectra": check_local.make_check("detectra"),
+    "watermark": check_watermark.check,  # סימן מים גלוי של כלי AI (OCR)
+    "tropa": check_audio.make_check("tropa"),  # גלאי קול AI
+    "voiceguard": check_audio.make_check("voiceguard"),  # גלאי קול AI, קל ומהיר
 }
 
 

@@ -7,5 +7,7 @@ yt-dlp
 onnxruntime
 huggingface_hub
 pillow
+# קריאת טקסט בתמונות (סימן מים של כלי AI). המודלים בתוך החבילה, בלי הורדה. Apache-2.0
+rapidocr
 # הגלאי המקומי Smaug (חבילות כבדות: torch, transformers). מופרד לקובץ משלו כדי שיהיה ברור מה שייך למה.
 -r requirements-smaug.txt

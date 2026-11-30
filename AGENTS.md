@@ -21,6 +21,10 @@ so keep changes small, readable and well commented.
   (`run_tests.py` does). Their results are measured, but the judge never sees them until they are
   calibrated with numbers (rule 3). Today: `smaug` is a regular check that can only make a video
   yellow (`judge.LOCAL`), never red on its own; `detectra` is experimental.
+- More experimental checks: `check_watermark.py` (OCR with rapidocr for visible AI-tool watermarks such as
+  "Sora", "Veo", "KlingAI"; nothing found = no information) and `checker/audio_detectors/` (local AI-voice
+  detectors, same interface as `checker/detectors/` but `score(audio) -> float`), run through
+  `check_audio.make_check(name)`. The regular `audio` check still returns None until calibrated.
 - `.github/workflows/benchmark.yml` runs `run_tests.py` on GitHub in 4 parallel shards and prints a
   detector comparison (Actions > benchmark > Run workflow). No secrets are used there.
 

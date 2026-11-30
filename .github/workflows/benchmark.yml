@@ -1,6 +1,6 @@
 # מדידה: מריץ את run_tests.py על כל הסרטונים ב-tests/labels.csv, על השרתים של GitHub.
 # ככה אפשר למדוד את הגלאים המקומיים בלי קולאב ובלי מכסה של שירות חיצוני.
-# הרשימה מחולקת ל-4 חלקים שרצים במקביל (בערך רבע שעה). התוצאות נשמרות כ-Artifacts של ההרצה.
+# הרשימה מחולקת ל-6 חלקים שרצים במקביל (בערך רבע שעה). התוצאות נשמרות כ-Artifacts של ההרצה.
 #
 # הפעלה: בגיטהאב, לשונית Actions > benchmark > Run workflow.
 # (וגם אוטומטית בכל push לענף שמתחיל ב-bench/)
@@ -23,7 +23,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3, 4]
+        shard: [1, 2, 3, 4, 5, 6]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -40,7 +40,7 @@ jobs:
         run: pip install -q -r requirements.txt curl_cffi  # בדיוק מה שהאפליקציה מתקינה
       - name: Run the test videos
         env:
-          SHARD: ${{ matrix.shard }}/4
+          SHARD: ${{ matrix.shard }}/6
           PYTHONUNBUFFERED: "1"
         run: python run_tests.py
       - name: Save results
@@ -52,7 +52,7 @@ jobs:
           if-no-files-found: ignore
 
   summary:
-    # מאחד את ארבעת החלקים להשוואה אחת. התוצאה מופיעה בעמוד ההרצה (Summary) ובלוג.
+    # מאחד את כל החלקים להשוואה אחת. התוצאה מופיעה בעמוד ההרצה (Summary) ובלוג.
     needs: videos
     if: always()
     runs-on: ubuntu-latest
