@@ -16,6 +16,7 @@ class Media:
     audio_path: Optional[str] = None  # קובץ wav מונו 16kHz, או None אם אין קול
     duration: Optional[float] = None  # אורך בשניות
     metadata: dict = field(default_factory=dict)  # הפלט של ffprobe
+    post: dict = field(default_factory=dict)  # מידע על הפוסט, כשהסרטון הגיע מקישור (תאריך, כותרת, חשבון)
 
 
 @dataclass
