@@ -47,8 +47,9 @@ so keep changes small, readable and well commented.
   the math numbers (fingerprint, motion, color, voice noise floor and digital silence, TikTok's AI label), with bits per pixel and the platform (from the URL,
   training only) as control variables that are learned but never affect the score. It runs after the other checks (`pipeline.AFTER`, gets their
   results). Weights live in `checker/brain_weights.json`; retrain with `python train_brain.py`
-  (prints leave-one-out with a 95% bootstrap interval, a permutation test, and old->new numbers for
-  each group of numbers). Training data: `tests/brain_data.csv`. If you add a
+  (prints leave-one-out with a 95% bootstrap interval, a permutation test, and a "forward in time" test for
+  each group of numbers: every test set is scored by a model trained only on the sets before it).
+  Training data: `tests/brain_data.csv` (column `set`, order in `train_brain.SET_ORDER`). If you add a
   number to `brain.FEATURES`, retrain, or `test_saved_weights_match_the_features` fails.
 - `check_watermark.py`: OCR with rapidocr for visible AI-tool watermarks such as "Sora", "Veo", "KlingAI"
   (nothing found = no information). Experimental: `checker/audio_detectors/` (local AI-voice
