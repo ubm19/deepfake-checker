@@ -19,7 +19,7 @@ from collections import defaultdict
 
 from checker import detectors
 from checker.fetch import FetchError
-from checker.pipeline import AFTER, EXPERIMENTAL, analyze, analyze_url
+from checker.pipeline import AFTER, EXPERIMENTAL, HEAVY, analyze, analyze_url
 
 LABELS = os.path.join("tests", "labels.csv")
 VIDEOS = os.path.join("tests", "videos")
@@ -251,8 +251,9 @@ def _median(values: list) -> float:
 def compare_timings(out_rows: list) -> list:
     """שורות טקסט: כמה זמן לקחה כל בדיקה (חציון וממוצע בשניות), מהאיטית למהירה.
 
-    הבדיקות רצות במקביל, אז הזמן של סרטון שלם הוא בערך: הורדה + הכנה + הבדיקה הכי איטית + המוח.
-    "הורדה והכנה (בערך)" = הזמן של כל הסרטון פחות הבדיקה הכי איטית ופחות הבדיקות המסכמות.
+    הבדיקות הקלות רצות במקביל, והכבדות (pipeline.HEAVY) אחת אחרי השנייה. לכן הזמן של סרטון שלם
+    הוא בערך: הורדה + הכנה + (הכבדות יחד, או הקלה הכי איטית אם היא ארוכה יותר) + המוח.
+    "הורדה והכנה (בערך)" = הזמן של כל הסרטון פחות כל אלה.
     """
     per_check = defaultdict(list)
     totals, overhead = [], []
@@ -273,9 +274,10 @@ def compare_timings(out_rows: list) -> list:
         except ValueError:
             continue
         totals.append(total)
-        slowest = max((v for n, v in timings.items() if n not in AFTER), default=0.0)
+        heavy = sum(v for n, v in timings.items() if n in HEAVY)
+        light = max((v for n, v in timings.items() if n not in HEAVY and n not in AFTER), default=0.0)
         after = sum(v for n, v in timings.items() if n in AFTER)
-        overhead.append(max(0.0, total - slowest - after))
+        overhead.append(max(0.0, total - max(heavy, light) - after))
     if not totals:
         return []
     lines = [f"סרטון שלם: חציון {_median(totals):.1f} שניות, ממוצע {sum(totals) / len(totals):.1f} "
