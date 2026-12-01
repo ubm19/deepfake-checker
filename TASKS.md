@@ -116,6 +116,15 @@ post dict, and in check_source.py treat a label like an #ai hashtag (at most yel
 come from third-party docs, so look for them anywhere in the JSON. Tests with sample JSON, no network.
 ```
 
+## משימה 17: תווית של טיקטוק + אורך של כלי AI = אדום ✅
+
+```
+Read AGENTS.md first. In judge.py: TikTok's own AI label (source details platform_ai_flags) together
+with a fingerprint hint makes a video red; each alone stays yellow. Measured on 104 videos: the label
+was on 8 of 13 TikTok fakes and on no real video. Confirm with the benchmark that real videos stay
+at 0 red.
+```
+
 ## משימה 10: עוד סרטונים לבדיקה ⏸️
 
 ```
@@ -159,13 +168,4 @@ and separately on new videos (validation).
 Read AGENTS.md first. Move the fingerprint check from pipeline.EXPERIMENTAL to CHECKS and let the
 judge use it: any hint (score >= judge.FINGERPRINT) makes a video at least yellow, never red.
 It was validated on new videos first (9 of 20 fakes, 0 of 26 real). Add judge tests.
-```
-
-## משימה 17: תווית של טיקטוק + אורך של כלי AI = אדום ✅
-
-```
-Read AGENTS.md first. In judge.py: TikTok's own AI label (source details platform_ai_flags) together
-with a fingerprint hint makes a video red; each alone stays yellow. Measured on 104 videos: the label
-was on 8 of 13 TikTok fakes and on no real video. Confirm with the benchmark that real videos stay
-at 0 red.
 ```
