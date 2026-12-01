@@ -26,6 +26,14 @@ LOCAL = 0.9
 # ככה אדום תמיד דורש שני סימנים שונים. במדידה: 4 זיופים, 0 סרטונים אמיתיים.
 WATERMARK = 0.9
 
+# טביעת האצבע של הקובץ (check_fingerprint, בלי מודל): בעיקר סרטון באורך שכלי AI מייצרים
+# (למשל 8 או 10 שניות בדיוק). כל רמז נותן לפחות 0.6. לבד: לפחות צהוב "חשוד", אף פעם לא אדום.
+# נמדד פעמיים, וחשוב מזה: אומת על סרטונים שלא ראינו כשבנינו את הכלל (PR #12, #15):
+#   גילוי (58 סרטונים): תפס 9 מתוך 25 זיופים, סימן בטעות 1 מתוך 33 אמיתיים.
+#   אימות (46 סרטונים חדשים): תפס 9 מתוך 20 זיופים, סימן בטעות 0 מתוך 26 אמיתיים.
+# זה מספיק כדי למנוע ירוק, לא כדי להאשים: סרטון אמיתי שנחתך ל-10 שניות יקבל רמז בטעות.
+FINGERPRINT = 0.6
+
 ACTIONS = {
     RED: [
         "לא להעביר הלאה כאילו זה אמיתי.",
@@ -93,6 +101,7 @@ def decide(results: dict) -> Verdict:
     con = _score(results, "content")
     loc = _score(results, "smaug")
     wm = _score(results, "watermark")
+    fp = _score(results, "fingerprint")
     scam = con is not None and con >= SCAM
     source = results.get("source")
     old_post = bool(source and source.details.get("old_post"))
@@ -100,7 +109,9 @@ def decide(results: dict) -> Verdict:
     local_suspects = loc is not None and loc >= LOCAL  # רק צהוב, לא אדום (ראו LOCAL למעלה)
     watermark = wm is not None and wm >= WATERMARK
     detector_suspects = local_suspects or (img is not None and img >= MEDIUM)
+    file_hint = fp is not None and fp >= FINGERPRINT  # רק צהוב, לא אדום (ראו FINGERPRINT למעלה)
 
+    lead = []  # סיבה שחייבת להופיע ראשונה, כי בגללה נבחר הצבע
     if sig is not None and sig >= 0.9:
         color, headline = RED, "כנראה נוצר ב-AI: בקובץ יש חתימה שאומרת זאת."
     elif watermark and detector_suspects:
@@ -114,6 +125,9 @@ def decide(results: dict) -> Verdict:
         color, headline = YELLOW, "חשוד. כדאי לבדוק לפני שמאמינים או מעבירים הלאה."
     elif ai_label:
         color, headline = YELLOW, "מי שפרסם את הסרטון סימן אותו כ-AI."
+    elif file_hint:
+        color, headline = YELLOW, "חשוד: בפרטים הטכניים של הקובץ יש סימן שמתאים לכלי AI."
+        lead = results["fingerprint"].reasons[:1]  # ההסבר (למשל "באורך 10 שניות בדיוק") יופיע ראשון
     elif img is not None and img < LOW and (aud is None or aud < MEDIUM) and (con is None or con < 0.4):
         color, headline = GREEN, "לא מצאנו סימנים לזיוף."
     else:
@@ -130,6 +144,8 @@ def decide(results: dict) -> Verdict:
     reasons = _top_reasons(results, min_score=MEDIUM) if color == RED else []
     if not reasons:
         reasons = _top_reasons(results)
+    if lead:
+        reasons = lead + [r for r in reasons if r not in lead][:2]
     if old_post and color != RED:
         first = source.reasons[0]  # הסיבה על התאריך תמיד ראשונה ב-check_source
         reasons = [first] + [r for r in reasons if r != first][:2]

@@ -152,3 +152,11 @@ and bits per pixel as a bias check. Also add a D3-style volatility on 32x32 thum
 check_motion.py. Measure only (fake_score=None). Report the AUC on the old videos (discovery)
 and separately on new videos (validation).
 ```
+
+## משימה 14: טביעת האצבע מדליקה צהוב ✅
+
+```
+Read AGENTS.md first. Move the fingerprint check from pipeline.EXPERIMENTAL to CHECKS and let the
+judge use it: any hint (score >= judge.FINGERPRINT) makes a video at least yellow, never red.
+It was validated on new videos first (9 of 20 fakes, 0 of 26 real). Add judge tests.
+```

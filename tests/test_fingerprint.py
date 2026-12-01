@@ -114,14 +114,45 @@ def test_check_never_raises(monkeypatch):
     assert res.fake_score is None and "boom" in res.error
 
 
-def test_judge_never_sees_fingerprint():
-    """הבדיקה ניסיונית: גם ציון גבוה לא משנה את הצבע (חוק 3)."""
-    base = {name: CheckResult(name, None, 0.0, ["אין מידע"])
-            for name in ("signature", "source", "image", "audio", "content")}
+def _base(**scores):
+    """תוצאות של הבדיקות הקבועות, בלי מידע, חוץ ממה שנותנים כאן."""
+    out = {name: CheckResult(name, None, 0.0, ["אין מידע"])
+           for name in ("signature", "source", "image", "audio", "content")}
+    for name, score in scores.items():
+        out[name] = CheckResult(name, score, 0.7, ["סיבה"])
+    return out
+
+
+def test_fingerprint_is_a_regular_check_now():
     from checker import pipeline
 
-    assert "fingerprint" in pipeline.EXPERIMENTAL and "fingerprint" not in pipeline.CHECKS
-    assert decide(base).color == decide({**base, "fingerprint": CheckResult("fingerprint", 0.9)}).color
+    assert "fingerprint" in pipeline.CHECKS and "fingerprint" not in pipeline.EXPERIMENTAL
+
+
+def test_length_hint_blocks_green_with_its_reason():
+    clean = _base(image=0.05, content=0.1)
+    assert decide(clean).color == "ירוק"  # בלי הרמז: ירוק
+    hint = fp.check(media(probe(duration="8.0")))
+    verdict = decide({**clean, "fingerprint": hint})
+    assert verdict.color == "צהוב" and "כלי AI" in verdict.headline
+    assert "8 שניות בדיוק" in verdict.reasons[0]  # ההסבר לצהוב מופיע ראשון
+    assert len(verdict.reasons) <= 3
+
+
+def test_fingerprint_is_never_red():
+    """גם הרמז הכי חזק (שם של כלי AI בקובץ), ואפילו יחד עם גלאי מקומי שחושד, נשאר צהוב."""
+    strong = CheckResult("fingerprint", fp.TOOL_TAG_SCORE, 0.6, ["שם של כלי AI בקובץ"])
+    assert decide({**_base(), "fingerprint": strong}).color == "צהוב"
+    with_smaug = {**_base(image=0.3), "fingerprint": strong,
+                  "smaug": CheckResult("smaug", 0.99, 0.5, ["גלאי מקומי"])}
+    assert decide(with_smaug).color == "צהוב"
+
+
+def test_no_hint_changes_nothing():
+    clean = _base(image=0.05, content=0.1)
+    no_hint = fp.check(media(probe()))  # סרטון "טלפון": אין רמז, None
+    assert decide({**clean, "fingerprint": no_hint}).color == "ירוק"
+    assert decide({**_base(image=0.92), "fingerprint": no_hint}).color == "אדום"
 
 
 def test_run_tests_columns_show_the_raw_numbers():

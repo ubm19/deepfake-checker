@@ -19,6 +19,8 @@ CHECKS = {
     "smaug": check_local.make_check("smaug"),
     # סימן מים גלוי של כלי AI. לבד: צהוב. יחד עם עוד גלאי שחושד: אדום (judge.WATERMARK)
     "watermark": check_watermark.check,
+    # טביעת האצבע של הקובץ (אורך קבוע של כלי AI וכו'). בלי מודל. רק צהוב, לא אדום (judge.FINGERPRINT)
+    "fingerprint": check_fingerprint.check,
 }
 
 # בדיקות ניסיוניות: גלאים חדשים שעוד לא כוילו. הן רצות רק כשמבקשים אותן במשתנה הסביבה
@@ -28,7 +30,6 @@ EXPERIMENTAL = {
     "detectra": check_local.make_check("detectra"),
     "tropa": check_audio.make_check("tropa"),  # גלאי קול AI
     "voiceguard": check_audio.make_check("voiceguard"),  # גלאי קול AI, קל ומהיר
-    "fingerprint": check_fingerprint.check,  # אורך, קצב פריימים ותגיות של הקובץ. בלי מודל
     "motion": check_motion.check,  # המנוע המתמטי: איך התמונה זזה. בלי מודל, רק numpy
     "color": check_color.check,  # המנוע המתמטי: צבע, אור ו"רתיחה". בלי מודל, רק numpy
 }
