@@ -31,6 +31,9 @@ so keep changes small, readable and well commented.
 - `check_motion.py` (experimental, "the math engine", numpy only): camera jitter (FFT phase
   correlation), volatility of frame-to-frame change, max similarity of adjacent frames. For now it only
   measures (fake_score=None); `run_tests.py` prints an AUC per number ("המנוע המתמטי").
+- `check_color.py` (experimental, math engine part 2, numpy only): brightness flicker, color drift,
+  clipped/black pixels, chroma, saturation, "boiling" of flat areas after camera alignment, spectrum
+  slope, and bits per pixel (a bias check, not a fake signal). Also measures only.
 - `check_watermark.py`: OCR with rapidocr for visible AI-tool watermarks such as "Sora", "Veo", "KlingAI"
   (nothing found = no information). Experimental: `checker/audio_detectors/` (local AI-voice
   detectors, same interface as `checker/detectors/` but `score(audio) -> float`), run through

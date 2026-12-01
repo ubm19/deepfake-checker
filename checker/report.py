@@ -13,6 +13,7 @@ CHECK_NAMES = {
     "watermark": "סימן מים",
     "fingerprint": "טביעת אצבע של הקובץ",
     "motion": "ניתוח תנועה",
+    "color": "ניתוח צבע ואור",
 }
 
 

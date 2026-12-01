@@ -32,7 +32,7 @@ RED = "אדום"
 CHECK_NAMES = {"signature": "חתימה", "source": "מקור", "image": "תמונה",
                "audio": "קול", "content": "תוכן", "detectra": "Detectra", "smaug": "Smaug",
                "watermark": "סימן מים", "tropa": "קול Tropa", "voiceguard": "קול VoiceGuard",
-               "fingerprint": "טביעת אצבע", "motion": "תנועה"}
+               "fingerprint": "טביעת אצבע", "motion": "תנועה", "color": "צבע"}
 
 # הגלאים שמשווים ביניהם בסוף ההרצה (Sightengine וגם הגלאים המקומיים)
 DETECTOR_NAMES = ("image", "detectra", "smaug", "watermark", "tropa", "voiceguard", "fingerprint")
@@ -42,8 +42,19 @@ PRESENCE_CHECKS = ("watermark", "fingerprint")
 
 # המספרים הגולמיים של המנוע המתמטי (checker/check_motion.py). לכל אחד בודקים בסוף ההרצה
 # אם הוא מבדיל בין אמיתי למזויף (AUC), עוד לפני שבונים ממנו ציון.
-FEATURES = {"motion_jitter": "רעידות מצלמה", "motion_volatility": "תנודתיות השינוי",
-            "motion_coherence": "דמיון יתר"}
+FEATURES = {
+    # חלק 1: תנועה (checker/check_motion.py)
+    "motion_jitter": "רעידות מצלמה", "motion_volatility": "תנודתיות השינוי",
+    "motion_coherence": "דמיון יתר", "motion_volatility_small": "תנודתיות בתמונה קטנה",
+    # חלק 2: צבע ואור (checker/check_color.py)
+    "color_flicker": "הבהוב בהירות", "color_drift": "נדידת צבע",
+    "color_bright_clip": "פיקסלים שרופים", "color_dark_clip": "פיקסלים שחורים",
+    "color_chroma_p95": "עוצמת צבע", "color_saturation": "רוויה",
+    "color_boiling": "רתיחה באזורים שטוחים", "color_spectral_slope": "שיפוע הספקטרום",
+    # לא סימן לזיוף: אם דווקא הוא מבדיל, יש הטיה בסרטונים שלנו (איכות דחיסה שונה)
+    "color_bpp": "ביטים לפיקסל (בדיקת הטיה)",
+}
+FEATURE_CHECKS = ("motion", "color")  # הבדיקות שהמספרים שלהן מוצגים בשורה של כל סרטון
 
 # תגיות שיש כמעט בכל קובץ mp4 ולא מלמדות כלום. לא שומרים אותן בטבלה, כדי שיהיה מקום לחשובות.
 BORING_TAGS = ("major_brand", "minor_version", "compatible_brands", "language", "vendor_id")
@@ -94,9 +105,10 @@ def score_columns(results) -> dict:
     cols["fingerprint_hints"] = " ".join(facts.get("hints") or [])
     tags = {k: v for k, v in (facts.get("tags") or {}).items() if not k.endswith(BORING_TAGS)}
     cols["fingerprint_tags"] = "; ".join(f"{k}={v}" for k, v in tags.items())[:500]
-    motion = getattr(results.get("motion"), "details", None) or {}
-    for column in FEATURES:  # motion_jitter -> details["jitter"]
-        cols[column] = motion.get(column.split("_", 1)[1], "")
+    for column in FEATURES:  # "color_bright_clip" -> results["color"].details["bright_clip"]
+        check, key = column.split("_", 1)
+        value = (getattr(results.get(check), "details", None) or {}).get(key)
+        cols[column] = "" if value is None else value
     content_details = getattr(results.get("content"), "details", None) or {}
     patterns = content_details.get("patterns") or {}
     cols["patterns"] = "; ".join(f"{group}: {', '.join(words)}" for group, words in patterns.items())
@@ -139,8 +151,10 @@ def scores_line(cols: dict) -> str:
             text += f" ({cols['watermark_marks']})"
         if name == "fingerprint" and cols.get("fingerprint_info"):
             text += f" ({cols['fingerprint_info']})"
-        if name == "motion" and cols.get("motion_jitter", "") != "":
-            text += " (" + " | ".join(f"{label} {cols[c]}" for c, label in FEATURES.items()) + ")"
+        if name in FEATURE_CHECKS:
+            mine = [(c, label) for c, label in FEATURES.items() if c.startswith(name + "_") and cols.get(c) != ""]
+            if mine:
+                text += " (" + " | ".join(f"{label} {cols[c]}" for c, label in mine) + ")"
         parts.append(text)
     line = " | ".join(parts)
     if cols.get("patterns"):

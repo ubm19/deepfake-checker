@@ -99,6 +99,15 @@ def change_volatility(frames: np.ndarray) -> float:
     return float(np.diff(steps).std() / (steps.mean() + 1e-6))
 
 
+def small_volatility(frames: np.ndarray) -> float:
+    """כמו המאמר D3: מקטינים כל פריים ל-32x32 (ממוצע של ריבועי 8x8), מודדים את גודל השינוי
+    בין פריימים, ולוקחים את סטיית התקן של "התאוצה" שלו. תמונה קטנה = פחות רעש של דחיסה."""
+    n = len(frames)
+    small = frames.reshape(n, 32, SIZE // 32, 32, SIZE // 32).mean(axis=(2, 4))
+    steps = np.sqrt(((small[1:] - small[:-1]) ** 2).mean(axis=(1, 2)))
+    return float(np.diff(steps).std())
+
+
 def max_coherence(frames: np.ndarray) -> float:
     """הדמיון הכי גבוה בין שני פריימים צמודים (מקדם מתאם של פירסון, 1.0 = זהים)."""
     flat = frames.reshape(len(frames), -1)
@@ -113,7 +122,7 @@ def window_features(frames: np.ndarray):
     if len(frames) < MIN_FRAMES:
         return None
     return {"jitter": camera_jitter(frames), "volatility": change_volatility(frames),
-            "coherence": max_coherence(frames)}
+            "coherence": max_coherence(frames), "volatility_small": small_volatility(frames)}
 
 
 def combine(windows: list) -> dict:

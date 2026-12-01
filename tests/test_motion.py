@@ -63,7 +63,15 @@ def test_window_features_needs_enough_frames():
     img = texture()
     assert cm.window_features(np.stack([crop(img, 0, 0)] * 3)) is None
     features = cm.window_features(np.stack([crop(img, i, 0) for i in range(8)]))
-    assert set(features) == {"jitter", "volatility", "coherence"}
+    assert set(features) == {"jitter", "volatility", "coherence", "volatility_small"}
+
+
+def test_small_volatility_d3_style():
+    """תנועה קבועה = שינוי קבוע = אין "תאוצה". תנועה שעוצרת ונעה = יש."""
+    img = texture()
+    steady = np.stack([crop(img, 2 * i, 0) for i in range(12)])
+    jerky = np.stack([crop(img, x, 0) for x in (0, 0, 6, 6, 7, 15, 15, 15, 16, 25, 25, 26)])
+    assert cm.small_volatility(steady) < cm.small_volatility(jerky)
 
 
 def test_combine_takes_the_median():

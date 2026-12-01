@@ -141,3 +141,14 @@ logistic regression written in numpy (no scikit-learn), trained on results.csv w
 cross-validation. Save the weights as a small JSON file in the repo. Report false alarms and catches
 from the cross-validation, not from the training data. Keep it experimental until the numbers hold.
 ```
+
+## משימה 13: המנוע המתמטי, חלק 2: צבע, אור ו"רתיחה" ✅
+
+```
+Read AGENTS.md first. Add checker/check_color.py (experimental, numpy only, no model) with the
+cues that survive social-media compression: brightness flicker, color drift, clipped and black
+pixels, chroma p95, saturation, "boiling" of flat areas after camera alignment, spectrum slope,
+and bits per pixel as a bias check. Also add a D3-style volatility on 32x32 thumbnails to
+check_motion.py. Measure only (fake_score=None). Report the AUC on the old videos (discovery)
+and separately on new videos (validation).
+```
