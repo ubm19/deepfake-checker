@@ -16,11 +16,16 @@
 ו-run_tests.py בודק על הסרטונים המסומנים איזה מספר באמת מבדיל בין אמיתי למזויף.
 רק אחרי זה נבנה מהם ציון (ונכייל אותו על מספרים, חוק 3 ב-AGENTS.md).
 """
+from __future__ import annotations  # כדי ש-"np.ndarray" בחתימות לא יישבר כשאין numpy
+
 import shutil
 import subprocess
 import time
 
-import numpy as np
+try:
+    import numpy as np
+except ImportError:  # בלי numpy הבדיקה לא רצה (למשל בשלב הסיכום ב-GitHub, שלא מתקין חבילות)
+    np = None
 
 from .types import CheckResult, Media
 
@@ -41,8 +46,15 @@ def read_frames(video_path: str, start: float, seconds: float = WINDOW_SECONDS) 
     return np.frombuffer(out[: n * SIZE * SIZE], dtype=np.uint8).reshape(n, SIZE, SIZE).astype(np.float32)
 
 
-# חלון "האנינג": מחליש את קצוות התמונה, כדי שהקצוות לא יבלבלו את התמרת פורייה
-_WINDOW = np.outer(np.hanning(SIZE), np.hanning(SIZE)).astype(np.float32)
+_window = None
+
+
+def _hanning():
+    """חלון "האנינג": מחליש את קצוות התמונה, כדי שהקצוות לא יבלבלו את התמרת פורייה. מחושב פעם אחת."""
+    global _window
+    if _window is None:
+        _window = np.outer(np.hanning(SIZE), np.hanning(SIZE)).astype(np.float32)
+    return _window
 
 
 def _refine(left, mid, right) -> float:
@@ -57,8 +69,8 @@ def shift_between(a: np.ndarray, b: np.ndarray):
     המתמטיקה: הזזה של תמונה = שינוי פאזה בהתמרת פורייה. מחלקים את המכפלה של שתי ההתמרות
     בגודל שלה, כך שנשארת רק הפאזה, ומחזירים לתמונה. מתקבל "שיא" בדיוק במקום של ההזזה.
     """
-    fa = np.fft.fft2((a - a.mean()) * _WINDOW)
-    fb = np.fft.fft2((b - b.mean()) * _WINDOW)
+    fa = np.fft.fft2((a - a.mean()) * _hanning())
+    fb = np.fft.fft2((b - b.mean()) * _hanning())
     cross = fa * np.conj(fb)
     cross /= np.abs(cross) + 1e-9
     corr = np.fft.ifft2(cross).real
@@ -118,6 +130,8 @@ def window_starts(duration) -> list:
 
 
 def check(media: Media) -> CheckResult:
+    if np is None:
+        return CheckResult("motion", None, 0.0, ["בדיקת התנועה לא מותקנת כאן."], error="not installed: numpy")
     if not shutil.which("ffmpeg"):
         return CheckResult("motion", None, 0.0, ["בדיקת התנועה לא מותקנת כאן."], error="not installed: ffmpeg")
     start = time.time()

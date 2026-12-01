@@ -112,6 +112,13 @@ def test_check_never_raises(monkeypatch):
     assert res.fake_score is None and "disk full" in res.error
 
 
+def test_check_without_numpy(monkeypatch):
+    """בשלב הסיכום ב-GitHub אין numpy: הבדיקה מדווחת "לא מותקן" ולא מפילה את run_tests."""
+    monkeypatch.setattr(cm, "np", None)
+    res = cm.check(Media(video_path="x.mp4", workdir="/tmp"))
+    assert res.error == "not installed: numpy"
+
+
 def test_check_without_ffmpeg(monkeypatch):
     monkeypatch.setattr(cm.shutil, "which", lambda name: None)
     res = cm.check(Media(video_path="x.mp4", workdir="/tmp"))
