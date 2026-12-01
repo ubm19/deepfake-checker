@@ -7,6 +7,8 @@ so keep changes small, readable and well commented.
 ## Architecture
 
 - `checker/fetch.py` downloads a video from a link with yt-dlp (raises FetchError with a Hebrew message).
+- `checker/tiktok_label.py` wraps yt-dlp's TikTok parser so the post keeps TikTok's own AI label
+  (aigcLabelType etc.); `check_source.py` treats it like an #ai hashtag (at most yellow).
 - `checker/preprocess.py` turns a video into `Media` (keyframes + 16 kHz mono wav) with ffmpeg.
 - Five check modules, each exposing `check(media: Media) -> CheckResult`:
   `check_signature.py`, `check_source.py`, `check_image.py`, `check_audio.py`, `check_content.py`.

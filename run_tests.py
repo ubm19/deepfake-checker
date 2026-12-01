@@ -110,6 +110,9 @@ def score_columns(results) -> dict:
         check, key = column.split("_", 1)
         value = (getattr(results.get(check), "details", None) or {}).get(key)
         cols[column] = "" if value is None else value
+    # תווית ה-AI של טיקטוק (checker/tiktok_label.py), אם הפוסט מסומן
+    flags = (getattr(results.get("source"), "details", None) or {}).get("platform_ai_flags") or {}
+    cols["platform_ai_flags"] = " ".join(f"{k}={v}" for k, v in flags.items())
     content_details = getattr(results.get("content"), "details", None) or {}
     patterns = content_details.get("patterns") or {}
     cols["patterns"] = "; ".join(f"{group}: {', '.join(words)}" for group, words in patterns.items())
@@ -150,6 +153,8 @@ def scores_line(cols: dict) -> str:
             text += f" ({cols[f'{name}_frames']})"
         if name == "watermark" and cols.get("watermark_marks"):
             text += f" ({cols['watermark_marks']})"
+        if name == "source" and cols.get("platform_ai_flags"):
+            text += f" (תווית AI של טיקטוק: {cols['platform_ai_flags']})"
         if name == "fingerprint" and cols.get("fingerprint_info"):
             text += f" ({cols['fingerprint_info']})"
         if name in FEATURE_CHECKS:

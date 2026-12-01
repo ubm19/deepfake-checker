@@ -8,6 +8,9 @@ import shutil
 import tempfile
 from urllib.parse import urlparse
 
+from . import tiktok_label
+from .tiktok_label import has_ai_label
+
 MAX_SECONDS = 600  # עד 10 דקות (בודקים בפועל את הדקה וחצי הראשונות)
 MAX_BYTES = 150 * 1024 * 1024
 FORMAT = "b[height<=720]/bv*[height<=720]+ba/b/bv*+ba"  # איכות עד 720p, מספיק לבדיקה
@@ -50,6 +53,10 @@ def summarize_info(info: dict) -> dict:
     """שומר רק את מה שצריך מהמידע ש-yt-dlp מחזיר על הפוסט (תאריך, כותרת, תיאור, חשבון, תגיות)."""
     info = info or {}
     post = {k: info.get(k) for k in POST_FIELDS if info.get(k)}
+    flags = info.get("dfc_ai_flags")  # תווית ה-AI של טיקטוק, אם נמצאה (ראו tiktok_label.py)
+    if flags:
+        post["platform_ai_flags"] = {str(k): str(v)[:200] for k, v in flags.items()}
+        post["platform_ai_label"] = has_ai_label(flags)
     if isinstance(post.get("description"), str):
         post["description"] = post["description"][:2000]
     if post.get("tags"):
@@ -73,6 +80,7 @@ def download(url: str):
         import yt_dlp
     except ImportError as exc:
         raise FetchError("הורדה מקישור לא זמינה כאן (חסרה הספרייה yt-dlp).") from exc
+    tiktok_label.install()  # כדי שנקבל גם את תווית ה-AI של טיקטוק (לא משנה שום דבר אחר בהורדה)
 
     workdir = tempfile.mkdtemp(prefix="dfc_dl_")
 
