@@ -91,3 +91,29 @@ def test_run_tests_shows_the_label():
     assert cols["platform_ai_flags"] == "aigcLabelType=2"
     assert "תווית AI של טיקטוק: aigcLabelType=2" in run_tests.scores_line(cols)
     assert run_tests.score_columns(None)["platform_ai_flags"] == ""
+
+
+def _labeled(duration_hint: bool):
+    """תוצאות עם תווית של טיקטוק, ועם או בלי רמז אורך מטביעת האצבע."""
+    post = summarize_info({"title": "cat", "dfc_ai_flags": {"moderationAigcLabelType": 1}})
+    out = _base(check(Media(video_path="x.mp4", workdir="/tmp", post=post)))
+    if duration_hint:
+        out["fingerprint"] = CheckResult("fingerprint", 0.6, 0.3, ["הסרטון באורך 10 שניות בדיוק."])
+    return out
+
+
+def test_label_plus_length_is_red_with_both_reasons():
+    verdict = decide(_labeled(duration_hint=True))
+    assert verdict.color == RED and "טיקטוק" in verdict.headline and "אורך" in verdict.headline
+    assert any("טיקטוק עצמה" in r for r in verdict.reasons)
+    assert any("10 שניות" in r for r in verdict.reasons)
+
+
+def test_label_alone_or_length_alone_stays_yellow():
+    assert decide(_labeled(duration_hint=False)).color == YELLOW
+    length_only = _base(CheckResult("source", None, 0.0, ["חפשו את התמונות"]))
+    length_only["fingerprint"] = CheckResult("fingerprint", 0.6, 0.3, ["הסרטון באורך 10 שניות בדיוק."])
+    assert decide(length_only).color == YELLOW
+    hashtag_and_length = _base(CheckResult("source", 0.7, 0.6, ["בפוסט יש #ai"]))  # תגית, לא תווית
+    hashtag_and_length["fingerprint"] = length_only["fingerprint"]
+    assert decide(hashtag_and_length).color == YELLOW
