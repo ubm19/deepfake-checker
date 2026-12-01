@@ -78,6 +78,46 @@ def test_control_variable_never_changes_the_score():
     assert brain.predict(model, [a])[0] == pytest.approx(brain.predict(model, [b])[0])
 
 
+def test_platform_values_are_controls_only():
+    assert brain.platform_values("https://www.tiktok.com/@a/video/1") == {
+        "platform_tiktok": 1.0, "platform_instagram": 0.0, "platform_other": 0.0}
+    assert brain.platform_values("https://x.com/a/status/1")["platform_tiktok"] == 0.0  # X = ברירת מחדל
+    assert brain.platform_values("https://www.facebook.com/reel/1")["platform_other"] == 1.0
+    assert brain.platform_values(None)["platform_other"] == 1.0
+    assert set(brain.platform_values("x")) <= set(brain.CONTROL_NAMES)
+
+
+def test_platform_that_predicts_the_answer_never_changes_the_score():
+    """כמו בחיים: אם כל הזיופים מטיקטוק, המוח לא אמור ללמוד "טיקטוק = מזויף"."""
+    rows, labels = synthetic()
+    for row, y in zip(rows, labels):
+        row.update(brain.platform_values("https://www.tiktok.com/x" if y else "https://x.com/x"))
+    model = brain.train(rows, labels)
+    a = dict(rows[0], **brain.platform_values("https://www.tiktok.com/x"))
+    b = dict(rows[0], **brain.platform_values("https://x.com/x"))
+    assert brain.predict(model, [a])[0] == pytest.approx(brain.predict(model, [b])[0])
+
+
+def test_train_on_a_group_of_numbers():
+    rows, labels = synthetic()
+    model = brain.train(rows, labels, names=["motion_coherence", "color_flicker"])
+    assert model["features"] == ["motion_coherence", "color_flicker"] + brain.CONTROL_NAMES
+    assert train_brain.auc(brain.predict(model, rows), labels) > 0.95
+    bad = dict(model, features=["no_such_number"] + model["features"][1:])
+    with pytest.raises(ValueError):
+        brain.predict(bad, rows)
+
+
+def test_auc_bootstrap_and_permutation():
+    assert train_brain.auc([0.9, 0.8, 0.1], [1, 1, 0]) == 1.0
+    assert train_brain.auc([0.5, 0.5], [1, 0]) == 0.5
+    lo, hi = train_brain.bootstrap_ci([0.9, 0.8, 0.7, 0.3, 0.2, 0.1, 0.6, 0.4], [1, 1, 1, 0, 0, 0, 1, 0], reps=200)
+    assert 0.5 < lo <= hi <= 1.0
+    rows, labels = synthetic(30)
+    real = train_brain.auc(brain.leave_one_out(rows, labels), labels)
+    assert train_brain.permutation_p(rows, labels, real, n=5) == pytest.approx(1 / 6)  # אף ערבוב לא הגיע לזה
+
+
 def test_values_from_results():
     results = {
         "fingerprint": CheckResult("fingerprint", None, 0.0, ["אין רמז"]),
@@ -86,6 +126,11 @@ def test_values_from_results():
     }
     values = brain.values_from_results(results)
     assert values == {"fingerprint": 0.0, "motion_jitter": 0.4, "motion_coherence": 0.99, "color_bpp": 0.02}
+    with_label = dict(results, source=CheckResult("source", 0.7, 0.6, ["תווית"],
+                                                  details={"platform_ai_flags": {"aigcLabelType": "2"}}))
+    assert brain.values_from_results(with_label)["label_platform_ai"] == 1.0
+    no_label = dict(results, source=CheckResult("source", None, 0.0, ["אין"]))
+    assert brain.values_from_results(no_label)["label_platform_ai"] == 0.0
     results["fingerprint"] = CheckResult("fingerprint", None, 0.0, ["שגיאה"], error="no metadata")
     assert "fingerprint" not in brain.values_from_results(results)
 
@@ -94,9 +139,13 @@ def _measured_results():
     details_motion = {"jitter": 0.1, "volatility": 0.3, "coherence": 0.998, "volatility_small": 1.0}
     details_color = {"flicker": 0.004, "drift": 0.1, "bright_clip": 0.0, "dark_clip": 0.01, "chroma_p95": 20.0,
                      "saturation": 0.2, "boiling": 0.5, "spectral_slope": -2.7, "bpp": 0.02}
+    details_voice = {"noise_floor": -35.0, "digital_silence": 0.02}
     return {"fingerprint": CheckResult("fingerprint", 0.6, 0.3, ["10 שניות בדיוק"]),
+            "source": CheckResult("source", 0.7, 0.6, ["טיקטוק עצמה מסמנת"],
+                                  details={"platform_ai_flags": {"aigcLabelType": "1"}}),
             "motion": CheckResult("motion", None, 0.0, ["נמדד"], details=details_motion),
-            "color": CheckResult("color", None, 0.0, ["נמדד"], details=details_color)}
+            "color": CheckResult("color", None, 0.0, ["נמדד"], details=details_color),
+            "voice": CheckResult("voice", None, 0.0, ["נמדד"], details=details_voice)}
 
 
 def write_model(tmp_path):
@@ -138,8 +187,8 @@ def test_saved_weights_match_the_features():
 def test_train_brain_reads_results_csv_and_reports(tmp_path, capsys, monkeypatch):
     rows, labels = synthetic(40)
     path = tmp_path / "results.csv"
-    columns = ["url", "expected", "set", "score_fingerprint", "fingerprint_ran"] + [n for n, _l, _h in brain.ALL
-                                                                                  if n != "fingerprint"]
+    columns = ["url", "expected", "set", "score_fingerprint", "fingerprint_ran"] + [
+        n for n, _l, _h in brain.ALL if n != "fingerprint" and not n.startswith("platform_")]
     lines = [",".join(columns)]
     for i, (row, y) in enumerate(zip(rows, labels)):
         values = [f"u{i}", "מזויף" if y else "אמיתי", "discovery" if i < 24 else "validation",
@@ -155,13 +204,14 @@ def test_train_brain_reads_results_csv_and_reports(tmp_path, capsys, monkeypatch
 
     out_path = tmp_path / "weights.json"
     monkeypatch.setattr(brain, "WEIGHTS_PATH", str(out_path))
-    train_brain.main([str(path)])
+    train_brain.main(["--permutations", "0", str(path)])
     out = capsys.readouterr().out
-    assert "השאר-אחד-בחוץ" in out and "אימון על הישנים ובדיקה על החדשים" in out
+    assert "השאר-אחד-בחוץ" in out and "אימון על הישנים (discovery)" in out and "95%" in out
+    assert "תנועה + צבע" in out  # בדיקה לכל קבוצת מספרים
     saved = json.loads(out_path.read_text(encoding="utf-8"))
     assert saved["trained_on"] == 40 and saved["fakes"] == 20
 
-    train_brain.main(["--dry", str(path)])
+    train_brain.main(["--dry", "--permutations", "0", str(path)])
     assert "לא שומרים" in capsys.readouterr().out
 
 
