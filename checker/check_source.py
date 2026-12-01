@@ -98,6 +98,13 @@ def check(media: Media, today: date = None) -> CheckResult:
         reasons.append(f"בפוסט עצמו יש סימון של AI ({', '.join(labels[:3])}). "
                        "כנראה שמי שפרסם אותו יודע שהוא נוצר ב-AI.")
 
+    # תווית ה-AI של הפלטפורמה עצמה (טיקטוק, ראו tiktok_label.py). מטפלים בה כמו ב-#ai: לכל היותר צהוב.
+    if post.get("platform_ai_label"):
+        details["platform_ai_flags"] = post.get("platform_ai_flags", {})
+        score, confidence = AI_LABEL_SCORE, 0.6
+        reasons.insert(0, "טיקטוק עצמה מסמנת את הסרטון הזה כ\"נוצר ב-AI\" "
+                          "(הסימון של מי שפרסם או של המערכות של טיקטוק).")
+
     published = _post_date(post) if post else None
     if published:
         age = (today - published).days

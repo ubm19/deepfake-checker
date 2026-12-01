@@ -124,7 +124,7 @@ def decide(results: dict) -> Verdict:
           or scam or local_suspects):
         color, headline = YELLOW, "חשוד. כדאי לבדוק לפני שמאמינים או מעבירים הלאה."
     elif ai_label:
-        color, headline = YELLOW, "מי שפרסם את הסרטון סימן אותו כ-AI."
+        color, headline = YELLOW, "הסרטון מסומן כ-AI בפוסט עצמו."  # תגית #ai או תווית של הפלטפורמה
     elif file_hint:
         color, headline = YELLOW, "חשוד: בפרטים הטכניים של הקובץ יש סימן שמתאים לכלי AI."
         lead = results["fingerprint"].reasons[:1]  # ההסבר (למשל "באורך 10 שניות בדיוק") יופיע ראשון

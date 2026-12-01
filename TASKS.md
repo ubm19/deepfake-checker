@@ -105,7 +105,7 @@ frame-to-frame change and max similarity of adjacent frames. Return fake_score=N
 raw numbers, and make run_tests.py print an AUC per number. Measure with the benchmark workflow.
 ```
 
-## משימה 9: תווית ה-AI של טיקטוק
+## משימה 9: תווית ה-AI של טיקטוק ✅
 
 ```
 Read AGENTS.md first. TikTok marks AI videos in its own post data (fields named aigcLabelType and
