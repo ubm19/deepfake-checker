@@ -13,6 +13,9 @@ so keep changes small, readable and well commented.
 - `checker/judge.py` `decide(results) -> Verdict` maps scores to a color.
 - `checker/report.py` renders the Hebrew report. `checker/pipeline.py` runs everything.
 - `app.py` is the Gradio UI (also the Hugging Face Space entry point).
+- `checker/gallery.py`: `pipeline.analyze(..., frames_dir=...)` copies the keyframes there before
+  `cleanup`, so `app.py` can show them in a gallery for reverse image search. Old copies are deleted
+  at the start of the next run.
 - `checker/detectors/` holds local open-source AI detectors (no external service, no quota). Each module
   has the same interface: `NAME`, `REPO`, `REVISION` (pinned commit), `LICENSE`, `REQUIRES`,
   `score(images) -> list[float]`. Register new ones in `checker/detectors/__init__.py`.

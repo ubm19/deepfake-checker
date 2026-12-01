@@ -30,8 +30,12 @@ def test_app_run_without_input_asks_for_link():
     gradio = pytest.importorskip("gradio")  # noqa: F841  (ב-GitHub Actions אין gradio, אז מדלגים)
     import app
 
-    assert "קישור" in app.run("", None)
-    assert "⚠️" in app.run("לא קישור", None)
+    report, frames, _ = app.run("", None)
+    assert "קישור" in report
+    assert frames == []  # אין סרטון, אז אין תמונות לגלריה
+    report, frames, _ = app.run("לא קישור", None)
+    assert "⚠️" in report
+    assert frames == []
 
 
 def test_friendly_error_no_video_in_post():
