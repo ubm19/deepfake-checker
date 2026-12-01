@@ -3,7 +3,7 @@ import os
 from concurrent.futures import ThreadPoolExecutor
 
 from . import (brain, check_audio, check_color, check_content, check_fingerprint, check_image, check_local,
-               check_motion, check_signature, check_source, check_watermark)
+               check_motion, check_signature, check_source, check_voice, check_watermark)
 from .gallery import copy_keyframes
 from .judge import decide
 from .preprocess import cleanup, prepare
@@ -32,6 +32,7 @@ EXPERIMENTAL = {
     "voiceguard": check_audio.make_check("voiceguard"),  # גלאי קול AI, קל ומהיר
     "motion": check_motion.check,  # המנוע המתמטי: איך התמונה זזה. בלי מודל, רק numpy
     "color": check_color.check,  # המנוע המתמטי: צבע, אור ו"רתיחה". בלי מודל, רק numpy
+    "voice": check_voice.check,  # המנוע המתמטי: הקול (רעש רקע, הפסקות, רעד בקול). בלי מודל
 }
 
 

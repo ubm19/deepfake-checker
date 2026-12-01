@@ -33,7 +33,7 @@ CHECK_NAMES = {"signature": "חתימה", "source": "מקור", "image": "תמו
                "audio": "קול", "content": "תוכן", "detectra": "Detectra", "smaug": "Smaug",
                "watermark": "סימן מים", "tropa": "קול Tropa", "voiceguard": "קול VoiceGuard",
                "fingerprint": "טביעת אצבע", "motion": "תנועה", "color": "צבע",
-               "brain": "המוח"}
+               "brain": "המוח", "voice": "קול מתמטי"}
 
 # הגלאים שמשווים ביניהם בסוף ההרצה (Sightengine וגם הגלאים המקומיים)
 DETECTOR_NAMES = ("image", "detectra", "smaug", "watermark", "tropa", "voiceguard", "fingerprint")
@@ -54,8 +54,12 @@ FEATURES = {
     "color_boiling": "רתיחה באזורים שטוחים", "color_spectral_slope": "שיפוע הספקטרום",
     # לא סימן לזיוף: אם דווקא הוא מבדיל, יש הטיה בסרטונים שלנו (איכות דחיסה שונה)
     "color_bpp": "ביטים לפיקסל (בדיקת הטיה)",
+    # חלק 3: קול (checker/check_voice.py)
+    "voice_noise_floor": "רעש רקע (dB)", "voice_digital_silence": "שקט דיגיטלי",
+    "voice_pause_regularity": "פיזור ההפסקות", "voice_pitch_jitter": "רעד בגובה הקול",
+    "voice_high_band": "אנרגיה מעל 4kHz", "voice_flatness": "שטיחות הספקטרום של הקול",
 }
-FEATURE_CHECKS = ("motion", "color")  # הבדיקות שהמספרים שלהן מוצגים בשורה של כל סרטון
+FEATURE_CHECKS = ("motion", "color", "voice")  # הבדיקות שהמספרים שלהן מוצגים בשורה של כל סרטון
 
 # תגיות שיש כמעט בכל קובץ mp4 ולא מלמדות כלום. לא שומרים אותן בטבלה, כדי שיהיה מקום לחשובות.
 BORING_TAGS = ("major_brand", "minor_version", "compatible_brands", "language", "vendor_id")
