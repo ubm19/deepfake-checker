@@ -32,6 +32,8 @@ def _load():
 
             from .smaug_image_detect import SmaugImageDetect
 
+            import torch  # BENCH ONLY: half of the cores, so Smaug and Whisper do not fight over the CPU
+            torch.set_num_threads(max(1, (os.cpu_count() or 2) // 2))
             path = snapshot_download(REPO, revision=REVISION)  # כ-900MB, פעם אחת
             _detector = SmaugImageDetect.from_pretrained(path, device="cpu")
     return _detector

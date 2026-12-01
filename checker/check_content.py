@@ -138,7 +138,8 @@ def _get_model():
         from faster_whisper import WhisperModel
 
         size = os.getenv("WHISPER_MODEL", "base")  # small / medium מדויקים יותר אבל איטיים
-        _model = WhisperModel(size, device="cpu", compute_type="int8")
+        _model = WhisperModel(size, device="cpu", compute_type="int8",
+                              cpu_threads=max(1, (os.cpu_count() or 2) // 2))  # BENCH ONLY
     return _model
 
 
