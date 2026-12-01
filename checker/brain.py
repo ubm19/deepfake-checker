@@ -46,8 +46,18 @@ FEATURES = [
     ("color_boiling", "רתיחה באזורים שטוחים", "log"),
     ("color_spectral_slope", "שיפוע הספקטרום", "plain"),
 ]
-CONTROLS = [("color_bpp", "ביטים לפיקסל", "log")]  # נלמדים, אבל לא משפיעים על הציון (ראו למעלה)
+# משתני בקרה: נלמדים, אבל לא משפיעים על הציון (ראו למעלה). הפלטפורמה נדרשת רק באימון:
+# בזמן חישוב ציון היא ממילא מקבלת ערך ממוצע, אז לא צריך לדעת מאיפה הסרטון הגיע.
+CONTROLS = [
+    ("color_bpp", "ביטים לפיקסל", "log"),
+    ("platform_tiktok", "פלטפורמה: טיקטוק", "plain"),  # X היא "ברירת המחדל", לכן אין לה עמודה
+    ("platform_instagram", "פלטפורמה: אינסטגרם", "plain"),
+    ("platform_other", "פלטפורמה: אחרת", "plain"),
+]
 ALL = FEATURES + CONTROLS
+SPEC = {name: (label, how) for name, label, how in ALL}  # שם -> (שם בעברית, איך מיישרים)
+CONTROL_NAMES = [name for name, _l, _h in CONTROLS]
+ALL_NAMES = [name for name, _l, _h in ALL]
 
 LAMBDA = 3.0  # כמה חזק העונש על משקלים גדולים. נקבע מראש, לפני שראינו תוצאות, ולא כוונן עליהן
 
@@ -71,12 +81,20 @@ def sigmoid(x):
     return 1.0 / (1.0 + np.exp(-np.clip(x, -30, 30)))
 
 
-def matrix(rows: list) -> np.ndarray:
+def platform_values(url: str) -> dict:
+    """מאיזו פלטפורמה הסרטון (לפי הקישור), כמשתני בקרה של 0 או 1. בשביל האימון בלבד."""
+    host = (url or "").split("/")[2].replace("www.", "") if "//" in (url or "") else ""
+    name = {"tiktok.com": "tiktok", "instagram.com": "instagram", "x.com": "x", "twitter.com": "x"}.get(host, "other")
+    return {f"platform_{p}": float(name == p) for p in ("tiktok", "instagram", "other")}
+
+
+def matrix(rows: list, names: list = None) -> np.ndarray:
     """רשימה של מילונים (שם -> ערך גולמי) הופכת למטריצה של ערכים מיושרים. חסר = nan."""
-    out = np.full((len(rows), len(ALL)), np.nan)
+    names = names or ALL_NAMES
+    out = np.full((len(rows), len(names)), np.nan)
     for i, row in enumerate(rows):
-        for j, (name, _label, how) in enumerate(ALL):
-            value = transform(row.get(name), how)
+        for j, name in enumerate(names):
+            value = transform(row.get(name), SPEC[name][1])
             if value is not None:
                 out[i, j] = value
     return out
@@ -85,8 +103,11 @@ def matrix(rows: list) -> np.ndarray:
 def standardize(X: np.ndarray, mean=None, std=None):
     """מחסיר ממוצע ומחלק בסטיית תקן. ערך חסר הופך ל-0, כלומר "ממוצע", כך שהוא לא משפיע."""
     if mean is None:
-        mean = np.nanmean(X, axis=0)
-        std = np.nanstd(X, axis=0)
+        has_values = ~np.all(np.isnan(X), axis=0)  # עמודה בלי אף ערך (למשל אין פלטפורמה): ממוצע 0
+        mean = np.zeros(X.shape[1])
+        std = np.ones(X.shape[1])
+        mean[has_values] = np.nanmean(X[:, has_values], axis=0)
+        std[has_values] = np.nanstd(X[:, has_values], axis=0)
         std[~(std > 1e-9)] = 1.0  # מספר שלא משתנה בכלל: לא מחלקים באפס
     Z = (X - mean) / std
     return np.nan_to_num(Z, nan=0.0), mean, std
@@ -110,46 +131,46 @@ def fit(Z: np.ndarray, y: np.ndarray, lam: float = LAMBDA, steps: int = 50):
     return float(w[0]), w[1:]
 
 
-def score_z(z: np.ndarray, bias: float, weights: np.ndarray) -> np.ndarray:
-    """הציון של שורה (או שורות) מנורמלות. משתני הבקרה מקבלים 0 (= ממוצע), ולכן לא משפיעים."""
-    z = np.array(z, dtype=float, copy=True)
-    z[..., len(FEATURES):] = 0.0
-    return sigmoid(z @ weights + bias)
+def train(rows: list, labels: list, lam: float = LAMBDA, names: list = None) -> dict:
+    """מאמן על כל השורות ומחזיר את כל מה שצריך כדי לחשב ציון לסרטון חדש.
 
-
-def train(rows: list, labels: list, lam: float = LAMBDA) -> dict:
-    """מאמן על כל השורות ומחזיר את כל מה שצריך כדי לחשב ציון לסרטון חדש."""
-    X = matrix(rows)
-    Z, mean, std = standardize(X)
+    names: לאמן רק על חלק מהמספרים (למשל "רק תנועה"), כדי לבדוק כמה כל קבוצה תורמת.
+    משתני הבקרה תמיד נכנסים.
+    """
+    names = [n for n in (names or ALL_NAMES) if n not in CONTROL_NAMES] + CONTROL_NAMES
+    Z, mean, std = standardize(matrix(rows, names))
     bias, weights = fit(Z, np.array(labels, dtype=float), lam)
-    return {"features": [name for name, _l, _h in ALL], "controls": [name for name, _l, _h in CONTROLS],
-            "mean": mean.tolist(), "std": std.tolist(), "bias": bias, "weights": weights.tolist(),
-            "lambda": lam}
+    return {"features": names, "controls": CONTROL_NAMES, "mean": mean.tolist(), "std": std.tolist(),
+            "bias": bias, "weights": weights.tolist(), "lambda": lam}
 
 
 def predict(model: dict, rows: list) -> np.ndarray:
-    """הציון (0 עד 1) לכל שורה, לפי מודל שאומן ב-train."""
-    if model["features"] != [name for name, _l, _h in ALL]:
-        raise ValueError("הקובץ של המשקלים לא מתאים לרשימת המספרים. צריך לאמן מחדש (train_brain.py).")
-    Z, _m, _s = standardize(matrix(rows), np.array(model["mean"]), np.array(model["std"]))
-    return score_z(Z, model["bias"], np.array(model["weights"]))
+    """הציון (0 עד 1) לכל שורה. משתני הבקרה מקבלים 0 (= ממוצע), ולכן לא משפיעים על הציון."""
+    names = model["features"]
+    unknown = [n for n in names if n not in SPEC]
+    if unknown:
+        raise ValueError(f"מספרים לא מוכרים בקובץ המשקלים: {unknown}. צריך לאמן מחדש (train_brain.py).")
+    Z, _m, _s = standardize(matrix(rows, names), np.array(model["mean"]), np.array(model["std"]))
+    Z[:, [i for i, n in enumerate(names) if n in model["controls"]]] = 0.0
+    return sigmoid(Z @ np.array(model["weights"]) + model["bias"])
 
 
-def leave_one_out(rows: list, labels: list, lam: float = LAMBDA) -> np.ndarray:
+def leave_one_out(rows: list, labels: list, lam: float = LAMBDA, names: list = None) -> np.ndarray:
     """בדיקה הוגנת: לכל סרטון, מאמנים על כל השאר בלעדיו ומנחשים אותו. מחזיר ניחוש לכל סרטון."""
     out = np.zeros(len(rows))
     for i in range(len(rows)):
         others = [j for j in range(len(rows)) if j != i]
-        model = train([rows[j] for j in others], [labels[j] for j in others], lam)
+        model = train([rows[j] for j in others], [labels[j] for j in others], lam, names)
         out[i] = predict(model, [rows[i]])[0]
     return out
 
 
 def contributions(model: dict, row: dict) -> list:
     """כמה כל מספר דחף את הציון למעלה (חיובי) או למטה (שלילי). בלי משתני הבקרה."""
-    Z, _m, _s = standardize(matrix([row]), np.array(model["mean"]), np.array(model["std"]))
-    parts = Z[0, :len(FEATURES)] * np.array(model["weights"])[:len(FEATURES)]
-    return sorted(((label, float(v)) for (_n, label, _h), v in zip(FEATURES, parts)),
+    names = model["features"]
+    Z, _m, _s = standardize(matrix([row], names), np.array(model["mean"]), np.array(model["std"]))
+    parts = Z[0] * np.array(model["weights"])
+    return sorted(((SPEC[n][0], float(v)) for n, v in zip(names, parts) if n not in model["controls"]),
                   key=lambda item: abs(item[1]), reverse=True)
 
 
