@@ -15,6 +15,9 @@ so keep changes small, readable and well commented.
   `check_signature.py`, `check_source.py`, `check_image.py`, `check_audio.py`, `check_content.py`.
 - `checker/judge.py` `decide(results) -> Verdict` maps scores to a color.
 - `checker/report.py` renders the Hebrew report. `checker/pipeline.py` runs everything.
+  Light checks run in parallel; the CPU-heavy ones (`pipeline.HEAVY`: local models, Whisper, OCR) run
+  one at a time behind a lock, because together they only slow each other down (task 6: median 36.5 ->
+  29.2 s on 60 videos). Every check gets `details["run_seconds"]`; `run_tests.py` prints a speed table.
 - `app.py` is the Gradio UI (also the Hugging Face Space entry point).
 - `checker/gallery.py`: `pipeline.analyze(..., frames_dir=...)` copies the keyframes there before
   `cleanup`, so `app.py` can show them in a gallery for reverse image search. Old copies are deleted
