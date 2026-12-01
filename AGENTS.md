@@ -32,7 +32,8 @@ so keep changes small, readable and well commented.
   `color` and `voice` are experimental.
 - `check_fingerprint.py` (regular, no model): hints from the file itself (ffprobe): an exact
   generator length (4, 5, 6, 8, 10, 12, 15 s), 24 fps, an AI tool name in the tags. No hint = None.
-  Validated on new videos before it reached the judge (9 of 20 fakes, 0 of 26 real).
+  Validated on new videos before it reached the judge (9 of 20 fakes, 0 of 26 real); on test set 3
+  it also flagged 3 of 18 real videos (news clips trimmed to 8 or 10 s), so it stays yellow-only.
 - `check_motion.py` (experimental, "the math engine", numpy only): camera jitter (FFT phase
   correlation), volatility of frame-to-frame change, max similarity of adjacent frames. For now it only
   measures (fake_score=None); `run_tests.py` prints an AUC per number ("המנוע המתמטי").
