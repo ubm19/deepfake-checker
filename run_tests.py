@@ -31,13 +31,33 @@ RED = "אדום"
 # הבדיקות, לפי הסדר שבו הן מודפסות ונשמרות בטבלה: חמש הקבועות ואז הגלאים המקומיים (ניסיוניים)
 CHECK_NAMES = {"signature": "חתימה", "source": "מקור", "image": "תמונה",
                "audio": "קול", "content": "תוכן", "detectra": "Detectra", "smaug": "Smaug",
-               "watermark": "סימן מים", "tropa": "קול Tropa", "voiceguard": "קול VoiceGuard"}
+               "watermark": "סימן מים", "tropa": "קול Tropa", "voiceguard": "קול VoiceGuard",
+               "fingerprint": "טביעת אצבע", "motion": "תנועה", "color": "צבע"}
 
 # הגלאים שמשווים ביניהם בסוף ההרצה (Sightengine וגם הגלאים המקומיים)
-DETECTOR_NAMES = ("image", "detectra", "smaug", "watermark", "tropa", "voiceguard")
+DETECTOR_NAMES = ("image", "detectra", "smaug", "watermark", "tropa", "voiceguard", "fingerprint")
 
 # בדיקות של "נמצא / לא נמצא": אם לא נמצא כלום אין ציון (אין מידע), אבל בהשוואה זה נספר "לא נתפס"
-PRESENCE_CHECKS = ("watermark",)
+PRESENCE_CHECKS = ("watermark", "fingerprint")
+
+# המספרים הגולמיים של המנוע המתמטי (checker/check_motion.py). לכל אחד בודקים בסוף ההרצה
+# אם הוא מבדיל בין אמיתי למזויף (AUC), עוד לפני שבונים ממנו ציון.
+FEATURES = {
+    # חלק 1: תנועה (checker/check_motion.py)
+    "motion_jitter": "רעידות מצלמה", "motion_volatility": "תנודתיות השינוי",
+    "motion_coherence": "דמיון יתר", "motion_volatility_small": "תנודתיות בתמונה קטנה",
+    # חלק 2: צבע ואור (checker/check_color.py)
+    "color_flicker": "הבהוב בהירות", "color_drift": "נדידת צבע",
+    "color_bright_clip": "פיקסלים שרופים", "color_dark_clip": "פיקסלים שחורים",
+    "color_chroma_p95": "עוצמת צבע", "color_saturation": "רוויה",
+    "color_boiling": "רתיחה באזורים שטוחים", "color_spectral_slope": "שיפוע הספקטרום",
+    # לא סימן לזיוף: אם דווקא הוא מבדיל, יש הטיה בסרטונים שלנו (איכות דחיסה שונה)
+    "color_bpp": "ביטים לפיקסל (בדיקת הטיה)",
+}
+FEATURE_CHECKS = ("motion", "color")  # הבדיקות שהמספרים שלהן מוצגים בשורה של כל סרטון
+
+# תגיות שיש כמעט בכל קובץ mp4 ולא מלמדות כלום. לא שומרים אותן בטבלה, כדי שיהיה מקום לחשובות.
+BORING_TAGS = ("major_brand", "minor_version", "compatible_brands", "language", "vendor_id")
 
 # שגיאות שהן מצב קבוע ולא תקלה (בדיקה שעוד לא נבנתה, גלאי שלא מותקן). לא מדפיסים אותן בכל שורה.
 KNOWN_ERRORS = ("not implemented", "not installed")
@@ -79,6 +99,16 @@ def score_columns(results) -> dict:
         cols[f"{name}_ran"] = "1" if res is not None and res.error is None else ""
     marks = (getattr(results.get("watermark"), "details", None) or {}).get("marks") or {}
     cols["watermark_marks"] = " ".join(f"{name}:{n}" for name, n in marks.items())  # כלי:מספר תמונות
+    # טביעת האצבע של הקובץ: המספרים הגולמיים, כדי שאפשר יהיה לחפש בהם דפוסים חדשים אחר כך
+    facts = getattr(results.get("fingerprint"), "details", None) or {}
+    cols["fingerprint_info"] = fingerprint_info(facts)
+    cols["fingerprint_hints"] = " ".join(facts.get("hints") or [])
+    tags = {k: v for k, v in (facts.get("tags") or {}).items() if not k.endswith(BORING_TAGS)}
+    cols["fingerprint_tags"] = "; ".join(f"{k}={v}" for k, v in tags.items())[:500]
+    for column in FEATURES:  # "color_bright_clip" -> results["color"].details["bright_clip"]
+        check, key = column.split("_", 1)
+        value = (getattr(results.get(check), "details", None) or {}).get(key)
+        cols[column] = "" if value is None else value
     content_details = getattr(results.get("content"), "details", None) or {}
     patterns = content_details.get("patterns") or {}
     cols["patterns"] = "; ".join(f"{group}: {', '.join(words)}" for group, words in patterns.items())
@@ -92,6 +122,23 @@ def score_columns(results) -> dict:
     return cols
 
 
+def fingerprint_info(facts: dict) -> str:
+    """שורה קצרה מהמספרים של טביעת האצבע, למשל "8.02s 24fps 720x1280 h264 audio". ריק אם אין."""
+    if not facts:
+        return ""
+    parts = []
+    if facts.get("duration"):
+        parts.append(f"{facts['duration']}s")
+    if facts.get("fps"):
+        parts.append(f"{facts['fps']:g}fps")
+    if facts.get("width") and facts.get("height"):
+        parts.append(f"{facts['width']}x{facts['height']}")
+    if facts.get("codec"):
+        parts.append(str(facts["codec"]))
+    parts.append("audio" if facts.get("has_audio") else "no-audio")
+    return " ".join(parts)
+
+
 def scores_line(cols: dict) -> str:
     """שורה קצרה למסך, למשל: "חתימה - | מקור - | תמונה 12% (5 8 12 30) | קול - | תוכן 10%"."""
     parts = []
@@ -102,6 +149,12 @@ def scores_line(cols: dict) -> str:
             text += f" ({cols[f'{name}_frames']})"
         if name == "watermark" and cols.get("watermark_marks"):
             text += f" ({cols['watermark_marks']})"
+        if name == "fingerprint" and cols.get("fingerprint_info"):
+            text += f" ({cols['fingerprint_info']})"
+        if name in FEATURE_CHECKS:
+            mine = [(c, label) for c, label in FEATURES.items() if c.startswith(name + "_") and cols.get(c) != ""]
+            if mine:
+                text += " (" + " | ".join(f"{label} {cols[c]}" for c, label in mine) + ")"
         parts.append(text)
     line = " | ".join(parts)
     if cols.get("patterns"):
@@ -152,6 +205,29 @@ def compare_detectors(out_rows: list, thresholds=(50, 65, 80, 90)) -> list:
     return lines
 
 
+def compare_features(out_rows: list) -> list:
+    """לכל מספר גולמי של המנוע המתמטי: האם הוא גבוה יותר בזיופים או באמיתיים, וכמה חזק (AUC).
+
+    AUC 0.5 = לא מבדיל בכלל. ככל שהוא רחוק יותר מ-0.5 (למעלה או למטה), המספר מבדיל טוב יותר.
+    """
+    lines = []
+    for column, label in FEATURES.items():
+        fakes, reals = [], []
+        for row in out_rows:
+            try:
+                value = float(row.get(column, ""))
+            except (TypeError, ValueError):
+                continue
+            (fakes if (row.get("expected") or "").strip() == FAKE else reals).append(value)
+        auc = _auc(fakes, reals)
+        if auc is None:
+            continue
+        side = "גבוה יותר בזיופים" if auc >= 0.5 else "נמוך יותר בזיופים"
+        lines.append(f"{label}: AUC {auc:.2f} ({side}, כוח הבחנה {abs(auc - 0.5) * 2:.2f}) | "
+                     f"חציון בזיופים {sorted(fakes)[len(fakes) // 2]:g}, באמיתיים {sorted(reals)[len(reals) // 2]:g}")
+    return lines
+
+
 def load_results(paths: list) -> list:
     """קורא כמה קבצי results.csv (למשל מכמה חלקים שרצו במקביל) לרשימה אחת, עם ציונים כמספרים."""
     rows = []
@@ -172,6 +248,10 @@ def summary(paths: list) -> None:
     print(f"{len(checked)} סרטונים נבדקו, {len(rows) - len(checked)} לא נבדקו (הורדה נכשלה).")
     print("\n=== השוואת גלאים (בלי השופט: רק הציון של כל גלאי לבד) ===")
     print("\n".join(compare_detectors(rows)))
+    features = compare_features(rows)
+    if features:
+        print("\n=== המנוע המתמטי: איזה מספר מבדיל בין אמיתי למזויף ===")
+        print("\n".join(features))
 
 
 def check_row(row):
@@ -270,6 +350,10 @@ def main():
     if comparison:
         print("\n=== השוואת גלאים (בלי השופט: רק הציון של כל גלאי לבד) ===")
         print("\n".join(comparison))
+    features = compare_features(out_rows)
+    if features:
+        print("\n=== המנוע המתמטי: איזה מספר מבדיל בין אמיתי למזויף ===")
+        print("\n".join(features))
     print(f"התוצאות המלאות נשמרו ב-{OUT}")
 
 

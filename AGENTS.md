@@ -24,14 +24,31 @@ so keep changes small, readable and well commented.
   (`run_tests.py` does). Their results are measured, but the judge never sees them until they are
   calibrated with numbers (rule 3). Today: `smaug` is a regular check that can only make a video
   yellow (`judge.LOCAL`), never red on its own; `watermark` is regular: alone it gives yellow, and
-  red only together with another detector (`judge.WATERMARK`); `detectra`, `tropa` and `voiceguard`
-  are experimental.
+  red only together with another detector (`judge.WATERMARK`); `fingerprint` is regular and can only
+  make a video yellow (`judge.FINGERPRINT`), never red; `detectra`, `tropa`, `voiceguard`, `motion`
+  and `color` are experimental.
+- `check_fingerprint.py` (regular, no model): hints from the file itself (ffprobe): an exact
+  generator length (4, 5, 6, 8, 10, 12, 15 s), 24 fps, an AI tool name in the tags. No hint = None.
+  Validated on new videos before it reached the judge (9 of 20 fakes, 0 of 26 real).
+- `check_motion.py` (experimental, "the math engine", numpy only): camera jitter (FFT phase
+  correlation), volatility of frame-to-frame change, max similarity of adjacent frames. For now it only
+  measures (fake_score=None); `run_tests.py` prints an AUC per number ("המנוע המתמטי").
+- `check_color.py` (experimental, math engine part 2, numpy only): brightness flicker, color drift,
+  clipped/black pixels, chroma, saturation, "boiling" of flat areas after camera alignment, spectrum
+  slope, and bits per pixel (a bias check, not a fake signal). Also measures only.
 - `check_watermark.py`: OCR with rapidocr for visible AI-tool watermarks such as "Sora", "Veo", "KlingAI"
   (nothing found = no information). Experimental: `checker/audio_detectors/` (local AI-voice
   detectors, same interface as `checker/detectors/` but `score(audio) -> float`), run through
   `check_audio.make_check(name)`. The regular `audio` check still returns None until calibrated.
 - `.github/workflows/benchmark.yml` runs `run_tests.py` on GitHub in 4 parallel shards and prints a
   detector comparison (Actions > benchmark > Run workflow). No secrets are used there.
+
+## Direction (Uri, December 2026): our own math, fully independent
+
+New detection logic is our own math: numpy, ffmpeg and the Python standard library. No pretrained
+models, no model downloads, no external services. Every new signal starts as an experimental check
+that saves its raw numbers, gets measured with `run_tests.py`, and only then gets a score.
+The existing models and Sightengine stay until our own checks beat them on the numbers.
 
 ## Hard rules
 

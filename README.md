@@ -23,6 +23,7 @@ pinned: false
 | 3 | גלאי AI לתמונה (Sightengine) | `checker/check_image.py` | פעיל עם מפתח |
 | 3ב | גלאי AI מקומי (Smaug, בלי שירות חיצוני) | `checker/check_local.py` | פעיל, יכול להדליק רק צהוב |
 | 1ב | סימן מים גלוי של כלי AI (Sora, Veo, Kling...) | `checker/check_watermark.py` | פעיל: לבד צהוב, עם עוד גלאי אדום |
+| 2ב | טביעת אצבע של הקובץ (אורך קבוע של כלי AI, בלי מודל) | `checker/check_fingerprint.py` | פעיל: רק צהוב, אף פעם לא אדום |
 | 4ב | גלאי קול AI מקומיים (Tropa, VoiceGuard) | `checker/audio_detectors/` | ניסיוני (נמדד) |
 | 4 | קול משובט | `checker/check_audio.py` | עוד לא (משימה 1) |
 | 5 | תוכן: תמלול וחיפוש דפוסי הונאה | `checker/check_content.py` | פעיל |

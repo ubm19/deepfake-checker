@@ -6,7 +6,10 @@
 משימה אחת בכל פעם לכל קובץ, כדי ששני סוכנים לא ישנו את אותו קוד במקביל.
 משימה שמסומנת ב-⏸️ היא ידנית: הסוכן לא לוקח אותה.
 
-**סדר עדיפות לסוכן הלילה:** 3, 5, 2, 6, 1
+**סדר עדיפות לסוכן הלילה:** 9, 2, 11, 6
+
+**הכיוון (דצמבר 2026):** הכול עצמאי ומתמטי. בלי מודלים מאומנים, בלי הורדות ובלי שירותים חיצוניים
+(ראו "Direction" ב-AGENTS.md). כל רמז חדש מתחיל כבדיקה ניסיונית שנמדדת, ורק אחר כך מקבל ציון.
 
 ---
 
@@ -17,7 +20,9 @@
 
 ---
 
-## משימה 1: בדיקת קול משובט (שכבה 4)
+## משימה 1: בדיקת קול משובט (שכבה 4) ⏸️
+
+מושהה: היא משתמשת במודל מוכן מ-Hugging Face, וזה נגד הכיוון העצמאי. במקומה: משימה 11.
 
 ```
 Read AGENTS.md first. Implement checker/check_audio.py so it detects synthetic or cloned speech.
@@ -79,4 +84,79 @@ Read AGENTS.md first. Measure how long each check takes (add timing to CheckResu
 Then make the slowest step faster without losing accuracy: for example a smaller Whisper model
 for long videos, transcribing only the first 60 seconds, or fewer keyframes. Report before/after
 timings in the PR description.
+```
+
+## משימה 7: טביעת אצבע של הקובץ, בלי מודל (ניסיוני) ✅
+
+```
+Read AGENTS.md first. Add an experimental check (checker/check_fingerprint.py, no model) that reads
+media.metadata (ffprobe) and looks for hints of AI video tools: an exact length that generators offer
+(4, 5, 6, 8, 10, 12, 15 s), 24 fps, or an AI tool name in the file tags. No hint = None (no information).
+Register it in pipeline.EXPERIMENTAL so the judge never sees it, save the raw numbers in results.csv,
+and measure it on tests/labels.csv with the benchmark workflow. Report the numbers in the PR.
+```
+
+## משימה 8: המנוע המתמטי, חלק 1: תנועה ✅
+
+```
+Read AGENTS.md first. Add checker/check_motion.py (experimental, numpy only, no model): read short
+grayscale frame windows with ffmpeg and measure camera jitter (FFT phase correlation), volatility of
+frame-to-frame change and max similarity of adjacent frames. Return fake_score=None for now, save the
+raw numbers, and make run_tests.py print an AUC per number. Measure with the benchmark workflow.
+```
+
+## משימה 9: תווית ה-AI של טיקטוק
+
+```
+Read AGENTS.md first. TikTok marks AI videos in its own post data (fields named aigcLabelType and
+moderationAigcLabelType; 0 or missing = no label, any other number = labeled by the creator or by
+TikTok). yt-dlp does not pass these fields on today. In checker/fetch.py, find a simple way to read
+them for TikTok links (for example from the post JSON yt-dlp already downloads), put them in the
+post dict, and in check_source.py treat a label like an #ai hashtag (at most yellow). Field names
+come from third-party docs, so look for them anywhere in the JSON. Tests with sample JSON, no network.
+```
+
+## משימה 10: עוד סרטונים לבדיקה ⏸️
+
+```
+ידנית (אורי): להוסיף ל-tests/labels.csv עוד 80–100 סרטונים, כדי שיהיו בערך 150.
+הכי חשוב: סרטונים אמיתיים קצרים (5–16 שניות) של אנשים רגילים, לא רק של ערוצי חדשות,
+כדי שהמנוע לא ילמד "ערוץ חדשות = אמיתי" במקום "מזויף או לא".
+```
+
+## משימה 11: המנוע המתמטי, חלק 2: קול
+
+```
+Read AGENTS.md first. Add checker/check_voice_math.py (experimental, numpy only, no model) on
+media.audio_path: the noise floor in the quiet parts (real rooms are never fully silent), how even
+the pauses are, and how steady the pitch is (autocorrelation pitch tracker, then jitter). Return
+fake_score=None, save the raw numbers, and add them to run_tests.FEATURES so they get an AUC.
+```
+
+## משימה 12: המוח שלנו (אחרי משימה 10)
+
+```
+Read AGENTS.md first. Combine the raw numbers (fingerprint, motion, voice) into one score with a
+logistic regression written in numpy (no scikit-learn), trained on results.csv with leave-one-out
+cross-validation. Save the weights as a small JSON file in the repo. Report false alarms and catches
+from the cross-validation, not from the training data. Keep it experimental until the numbers hold.
+```
+
+## משימה 13: המנוע המתמטי, חלק 2: צבע, אור ו"רתיחה" ✅
+
+```
+Read AGENTS.md first. Add checker/check_color.py (experimental, numpy only, no model) with the
+cues that survive social-media compression: brightness flicker, color drift, clipped and black
+pixels, chroma p95, saturation, "boiling" of flat areas after camera alignment, spectrum slope,
+and bits per pixel as a bias check. Also add a D3-style volatility on 32x32 thumbnails to
+check_motion.py. Measure only (fake_score=None). Report the AUC on the old videos (discovery)
+and separately on new videos (validation).
+```
+
+## משימה 14: טביעת האצבע מדליקה צהוב ✅
+
+```
+Read AGENTS.md first. Move the fingerprint check from pipeline.EXPERIMENTAL to CHECKS and let the
+judge use it: any hint (score >= judge.FINGERPRINT) makes a video at least yellow, never red.
+It was validated on new videos first (9 of 20 fakes, 0 of 26 real). Add judge tests.
 ```

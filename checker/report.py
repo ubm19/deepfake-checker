@@ -11,6 +11,9 @@ CHECK_NAMES = {
     "content": "ניתוח תוכן",
     "smaug": "גלאי AI מקומי",
     "watermark": "סימן מים",
+    "fingerprint": "טביעת אצבע של הקובץ",
+    "motion": "ניתוח תנועה",
+    "color": "ניתוח צבע ואור",
 }
 
 
