@@ -12,8 +12,8 @@
    ה-AUC "זז". טווח רחב = מעט נתונים, אסור להסיק הרבה.
 3. מבחן ערבוב (permutation test): מערבבים את התשובות הנכונות באקראי ומאמנים שוב. אם המוח
    מצליח כמעט כמו עם התשובות האמיתיות, ההצלחה שלו היא מקרית. p קטן = לא מקרי.
-4. אם יש עמודה set: אימון על "discovery" (הישנים) ובדיקה על "validation" (החדשים),
-   גם לכל קבוצת מספרים לבד (טביעת אצבע / תנועה / צבע), כדי לראות מי באמת תורם.
+4. אם יש עמודה set: "קדימה בזמן". לכל סבב (SET_ORDER) מאמנים על הסבבים שלפניו ובודקים עליו,
+   גם לכל קבוצת מספרים לבד (טביעת אצבע / תנועה / צבע / קול), כדי לראות מי באמת תורם.
 5. המשקלים. בסוף הוא שומר אותם ב-checker/brain_weights.json (אלא אם ביקשו --dry).
 """
 import csv
@@ -29,6 +29,8 @@ DEFAULT_DATA = "tests/brain_data.csv"
 FAKE = "מזויף"
 BOOTSTRAP = 2000  # כמה פעמים דוגמים מחדש בשביל טווח הביטחון
 PERMUTATIONS = 100  # כמה פעמים מערבבים במבחן הערבוב
+# סבבי הבדיקה (עמודה set ב-tests/brain_data.csv), לפי הסדר שבו נאספו. סבב חדש מוסיפים בסוף.
+SET_ORDER = ("discovery", "validation", "set3")
 
 
 def values_from_row(row: dict) -> dict:
@@ -147,10 +149,15 @@ def main(argv: list) -> None:
         print(f"   מבחן ערבוב ({permutations} פעמים): p = {p:.3f}"
               f"{'  ← כנראה לא מקרי' if p < 0.05 else '  ← יכול להיות מקרי'}")
 
-    old = [i for i, s in enumerate(sets) if s == "discovery"]
-    new = [i for i, s in enumerate(sets) if s == "validation"]
-    if old and new:
-        print("\nאימון על הישנים (discovery) ובדיקה על החדשים (validation), לכל קבוצת מספרים:")
+    # מבחן "קדימה בזמן": לכל סבב, מאמנים רק על הסבבים שנאספו לפניו ובודקים עליו.
+    # ככה כל סבב הוא מבחן נקי, כמו סרטונים חדשים שהמוח עוד לא ראה.
+    for k, name in enumerate(SET_ORDER[1:], 1):
+        before = SET_ORDER[:k]
+        old = [i for i, s in enumerate(sets) if s in before]
+        new = [i for i, s in enumerate(sets) if s == name]
+        if not old or not new:
+            continue
+        print(f"\nאימון על {' + '.join(before)} ({len(old)}) ובדיקה על {name} ({len(new)}), לכל קבוצת מספרים:")
         new_labels = [labels[i] for i in new]
         for title, names in GROUPS.items():
             model = brain.train([rows[i] for i in old], [labels[i] for i in old], names=names)

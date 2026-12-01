@@ -133,6 +133,15 @@ label (1/0), rebuild tests/brain_data.csv from the latest benchmark, retrain, an
 the permutation test and old->new numbers for every group. The brain stays experimental.
 ```
 
+## משימה 19: המוח, גרסה 4: לומד גם מסבב 3 ✅
+
+```
+Read AGENTS.md first. Add the checked videos of test set 3 to tests/brain_data.csv (set=set3).
+In train_brain.py, test "forward in time": for every set, train only on the sets collected before it
+and test on it. Retrain and save the weights. The next test set (4) is the clean test for these
+weights, so do not retrain again before it has been measured. The brain stays experimental.
+```
+
 ## משימה 10: עוד סרטונים לבדיקה ⏸️
 
 ```

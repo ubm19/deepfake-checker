@@ -191,7 +191,8 @@ def test_train_brain_reads_results_csv_and_reports(tmp_path, capsys, monkeypatch
         n for n, _l, _h in brain.ALL if n != "fingerprint" and not n.startswith("platform_")]
     lines = [",".join(columns)]
     for i, (row, y) in enumerate(zip(rows, labels)):
-        values = [f"u{i}", "מזויף" if y else "אמיתי", "discovery" if i < 24 else "validation",
+        values = [f"u{i}", "מזויף" if y else "אמיתי",
+                  "discovery" if i < 24 else "validation" if i < 32 else "set3",
                   "60" if y and i % 4 == 1 else "", "1"]
         values += [str(row[n]) for n in columns[5:]]
         lines.append(",".join(values))
@@ -199,14 +200,17 @@ def test_train_brain_reads_results_csv_and_reports(tmp_path, capsys, monkeypatch
     path.write_text("\n".join(lines) + "\n", encoding="utf-8")
 
     loaded, ys, sets = train_brain.load_rows([str(path)])
-    assert len(loaded) == 40 and sum(ys) == 20 and sets.count("validation") == 16
+    assert len(loaded) == 40 and sum(ys) == 20 and sets.count("validation") == 8 and sets.count("set3") == 8
     assert loaded[1]["fingerprint"] == 0.6 and loaded[0]["fingerprint"] == 0.0
 
     out_path = tmp_path / "weights.json"
     monkeypatch.setattr(brain, "WEIGHTS_PATH", str(out_path))
     train_brain.main(["--permutations", "0", str(path)])
     out = capsys.readouterr().out
-    assert "השאר-אחד-בחוץ" in out and "אימון על הישנים (discovery)" in out and "95%" in out
+    assert "השאר-אחד-בחוץ" in out and "95%" in out
+    # "קדימה בזמן": כל סבב נבדק על מודל שאומן רק על הסבבים שלפניו
+    assert "אימון על discovery (24) ובדיקה על validation (8)" in out
+    assert "אימון על discovery + validation (32) ובדיקה על set3 (8)" in out
     assert "תנועה + צבע" in out  # בדיקה לכל קבוצת מספרים
     saved = json.loads(out_path.read_text(encoding="utf-8"))
     assert saved["trained_on"] == 40 and saved["fakes"] == 20
