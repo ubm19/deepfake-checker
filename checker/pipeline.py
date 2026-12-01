@@ -1,5 +1,6 @@
 """מריץ את כל הבדיקות במקביל, מעביר לשופט, ומוחק את הקבצים הזמניים."""
 import os
+import time
 from concurrent.futures import ThreadPoolExecutor
 
 from . import (brain, check_audio, check_color, check_content, check_fingerprint, check_image, check_local,
@@ -54,11 +55,24 @@ def active_checks() -> dict:
 
 
 def _safe(name, fn, media) -> CheckResult:
-    """בדיקה שנכשלה לא מפילה את כל הדוח."""
+    """בדיקה שנכשלה לא מפילה את כל הדוח.
+
+    גם מודד כמה שניות הבדיקה לקחה, ושם ב-details["run_seconds"] (בשביל משימה 6: מהירות).
+    הבדיקות רצות במקביל, אז זה הזמן "על השעון", כולל המתנה למעבד שבדיקות אחרות תפסו.
+    """
+    start = time.perf_counter()
     try:
-        return fn(media)
+        result = fn(media)
     except Exception as exc:
-        return CheckResult(name, None, 0.0, ["הבדיקה נכשלה הפעם."], error=str(exc)[:300])
+        result = CheckResult(name, None, 0.0, ["הבדיקה נכשלה הפעם."], error=str(exc)[:300])
+    seconds = round(time.perf_counter() - start, 2)
+    try:
+        if not isinstance(result.details, dict):  # ליתר ביטחון, אם בדיקה החזירה details=None
+            result.details = {}
+        result.details["run_seconds"] = seconds
+    except Exception:
+        pass  # המדידה היא רק תוספת. אסור שהיא תפיל את הדוח
+    return result
 
 
 def analyze(video_path: str, post: dict = None, frames_dir: str = None):

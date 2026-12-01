@@ -117,6 +117,10 @@ def score_columns(results) -> dict:
     # תווית ה-AI של טיקטוק (checker/tiktok_label.py), אם הפוסט מסומן
     flags = (getattr(results.get("source"), "details", None) or {}).get("platform_ai_flags") or {}
     cols["platform_ai_flags"] = " ".join(f"{k}={v}" for k, v in flags.items())
+    # כמה שניות לקחה כל בדיקה (pipeline._safe), למשל "content:12.3 smaug:8.1". בשביל משימה 6: מהירות
+    cols["timings"] = " ".join(f"{name}:{res.details['run_seconds']}" for name, res in results.items()
+                               if isinstance(getattr(res, "details", None), dict)
+                               and "run_seconds" in res.details)
     content_details = getattr(results.get("content"), "details", None) or {}
     patterns = content_details.get("patterns") or {}
     cols["patterns"] = "; ".join(f"{group}: {', '.join(words)}" for group, words in patterns.items())
@@ -238,6 +242,54 @@ def compare_features(out_rows: list) -> list:
     return lines
 
 
+def _median(values: list) -> float:
+    values = sorted(values)
+    middle = len(values) // 2
+    return values[middle] if len(values) % 2 else (values[middle - 1] + values[middle]) / 2
+
+
+def compare_timings(out_rows: list) -> list:
+    """שורות טקסט: כמה זמן לקחה כל בדיקה (חציון וממוצע בשניות), מהאיטית למהירה.
+
+    הבדיקות רצות במקביל, אז הזמן של סרטון שלם הוא בערך: הורדה + הכנה + הבדיקה הכי איטית + המוח.
+    "הורדה והכנה (בערך)" = הזמן של כל הסרטון פחות הבדיקה הכי איטית ופחות הבדיקות המסכמות.
+    """
+    per_check = defaultdict(list)
+    totals, overhead = [], []
+    for row in out_rows:
+        timings = {}
+        for item in str(row.get("timings") or "").split():
+            name, _, value = item.partition(":")
+            try:
+                timings[name] = float(value)
+            except ValueError:
+                continue
+        if not timings:
+            continue
+        for name, value in timings.items():
+            per_check[name].append(value)
+        try:
+            total = float(row.get("seconds") or "")
+        except ValueError:
+            continue
+        totals.append(total)
+        slowest = max((v for n, v in timings.items() if n not in AFTER), default=0.0)
+        after = sum(v for n, v in timings.items() if n in AFTER)
+        overhead.append(max(0.0, total - slowest - after))
+    if not totals:
+        return []
+    lines = [f"סרטון שלם: חציון {_median(totals):.1f} שניות, ממוצע {sum(totals) / len(totals):.1f} "
+             f"(מתוך {len(totals)} סרטונים)",
+             f"הורדה והכנה (בערך): חציון {_median(overhead):.1f} שניות"]
+    order = sorted(per_check, key=lambda n: -_median(per_check[n]))
+    for name in order:
+        values = per_check[name]
+        label = CHECK_NAMES.get(name, name)
+        lines.append(f"   {label}: חציון {_median(values):.1f} שניות, ממוצע {sum(values) / len(values):.1f}, "
+                     f"הכי איטי {max(values):.1f}")
+    return lines
+
+
 def load_results(paths: list) -> list:
     """קורא כמה קבצי results.csv (למשל מכמה חלקים שרצו במקביל) לרשימה אחת, עם ציונים כמספרים."""
     rows = []
@@ -262,6 +314,10 @@ def summary(paths: list) -> None:
     if features:
         print("\n=== המנוע המתמטי: איזה מספר מבדיל בין אמיתי למזויף ===")
         print("\n".join(features))
+    timings = compare_timings(rows)
+    if timings:
+        print("\n=== מהירות: כמה זמן לקחה כל בדיקה ===")
+        print("\n".join(timings))
 
 
 def check_row(row):
@@ -366,6 +422,10 @@ def main():
     if features:
         print("\n=== המנוע המתמטי: איזה מספר מבדיל בין אמיתי למזויף ===")
         print("\n".join(features))
+    timings = compare_timings(out_rows)
+    if timings:
+        print("\n=== מהירות: כמה זמן לקחה כל בדיקה ===")
+        print("\n".join(timings))
     print(f"התוצאות המלאות נשמרו ב-{OUT}")
 
 
