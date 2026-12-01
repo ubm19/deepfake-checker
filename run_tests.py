@@ -32,13 +32,18 @@ RED = "אדום"
 CHECK_NAMES = {"signature": "חתימה", "source": "מקור", "image": "תמונה",
                "audio": "קול", "content": "תוכן", "detectra": "Detectra", "smaug": "Smaug",
                "watermark": "סימן מים", "tropa": "קול Tropa", "voiceguard": "קול VoiceGuard",
-               "fingerprint": "טביעת אצבע"}
+               "fingerprint": "טביעת אצבע", "motion": "תנועה"}
 
 # הגלאים שמשווים ביניהם בסוף ההרצה (Sightengine וגם הגלאים המקומיים)
 DETECTOR_NAMES = ("image", "detectra", "smaug", "watermark", "tropa", "voiceguard", "fingerprint")
 
 # בדיקות של "נמצא / לא נמצא": אם לא נמצא כלום אין ציון (אין מידע), אבל בהשוואה זה נספר "לא נתפס"
 PRESENCE_CHECKS = ("watermark", "fingerprint")
+
+# המספרים הגולמיים של המנוע המתמטי (checker/check_motion.py). לכל אחד בודקים בסוף ההרצה
+# אם הוא מבדיל בין אמיתי למזויף (AUC), עוד לפני שבונים ממנו ציון.
+FEATURES = {"motion_jitter": "רעידות מצלמה", "motion_volatility": "תנודתיות השינוי",
+            "motion_coherence": "דמיון יתר"}
 
 # תגיות שיש כמעט בכל קובץ mp4 ולא מלמדות כלום. לא שומרים אותן בטבלה, כדי שיהיה מקום לחשובות.
 BORING_TAGS = ("major_brand", "minor_version", "compatible_brands", "language", "vendor_id")
@@ -89,6 +94,9 @@ def score_columns(results) -> dict:
     cols["fingerprint_hints"] = " ".join(facts.get("hints") or [])
     tags = {k: v for k, v in (facts.get("tags") or {}).items() if not k.endswith(BORING_TAGS)}
     cols["fingerprint_tags"] = "; ".join(f"{k}={v}" for k, v in tags.items())[:500]
+    motion = getattr(results.get("motion"), "details", None) or {}
+    for column in FEATURES:  # motion_jitter -> details["jitter"]
+        cols[column] = motion.get(column.split("_", 1)[1], "")
     content_details = getattr(results.get("content"), "details", None) or {}
     patterns = content_details.get("patterns") or {}
     cols["patterns"] = "; ".join(f"{group}: {', '.join(words)}" for group, words in patterns.items())
@@ -131,6 +139,8 @@ def scores_line(cols: dict) -> str:
             text += f" ({cols['watermark_marks']})"
         if name == "fingerprint" and cols.get("fingerprint_info"):
             text += f" ({cols['fingerprint_info']})"
+        if name == "motion" and cols.get("motion_jitter", "") != "":
+            text += " (" + " | ".join(f"{label} {cols[c]}" for c, label in FEATURES.items()) + ")"
         parts.append(text)
     line = " | ".join(parts)
     if cols.get("patterns"):
@@ -181,6 +191,29 @@ def compare_detectors(out_rows: list, thresholds=(50, 65, 80, 90)) -> list:
     return lines
 
 
+def compare_features(out_rows: list) -> list:
+    """לכל מספר גולמי של המנוע המתמטי: האם הוא גבוה יותר בזיופים או באמיתיים, וכמה חזק (AUC).
+
+    AUC 0.5 = לא מבדיל בכלל. ככל שהוא רחוק יותר מ-0.5 (למעלה או למטה), המספר מבדיל טוב יותר.
+    """
+    lines = []
+    for column, label in FEATURES.items():
+        fakes, reals = [], []
+        for row in out_rows:
+            try:
+                value = float(row.get(column, ""))
+            except (TypeError, ValueError):
+                continue
+            (fakes if (row.get("expected") or "").strip() == FAKE else reals).append(value)
+        auc = _auc(fakes, reals)
+        if auc is None:
+            continue
+        side = "גבוה יותר בזיופים" if auc >= 0.5 else "נמוך יותר בזיופים"
+        lines.append(f"{label}: AUC {auc:.2f} ({side}, כוח הבחנה {abs(auc - 0.5) * 2:.2f}) | "
+                     f"חציון בזיופים {sorted(fakes)[len(fakes) // 2]:g}, באמיתיים {sorted(reals)[len(reals) // 2]:g}")
+    return lines
+
+
 def load_results(paths: list) -> list:
     """קורא כמה קבצי results.csv (למשל מכמה חלקים שרצו במקביל) לרשימה אחת, עם ציונים כמספרים."""
     rows = []
@@ -201,6 +234,10 @@ def summary(paths: list) -> None:
     print(f"{len(checked)} סרטונים נבדקו, {len(rows) - len(checked)} לא נבדקו (הורדה נכשלה).")
     print("\n=== השוואת גלאים (בלי השופט: רק הציון של כל גלאי לבד) ===")
     print("\n".join(compare_detectors(rows)))
+    features = compare_features(rows)
+    if features:
+        print("\n=== המנוע המתמטי: איזה מספר מבדיל בין אמיתי למזויף ===")
+        print("\n".join(features))
 
 
 def check_row(row):
@@ -299,6 +336,10 @@ def main():
     if comparison:
         print("\n=== השוואת גלאים (בלי השופט: רק הציון של כל גלאי לבד) ===")
         print("\n".join(comparison))
+    features = compare_features(out_rows)
+    if features:
+        print("\n=== המנוע המתמטי: איזה מספר מבדיל בין אמיתי למזויף ===")
+        print("\n".join(features))
     print(f"התוצאות המלאות נשמרו ב-{OUT}")
 
 

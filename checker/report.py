@@ -12,6 +12,7 @@ CHECK_NAMES = {
     "smaug": "גלאי AI מקומי",
     "watermark": "סימן מים",
     "fingerprint": "טביעת אצבע של הקובץ",
+    "motion": "ניתוח תנועה",
 }
 
 

@@ -2,8 +2,8 @@
 import os
 from concurrent.futures import ThreadPoolExecutor
 
-from . import (check_audio, check_content, check_fingerprint, check_image, check_local, check_signature,
-               check_source, check_watermark)
+from . import (check_audio, check_content, check_fingerprint, check_image, check_local, check_motion,
+               check_signature, check_source, check_watermark)
 from .gallery import copy_keyframes
 from .judge import decide
 from .preprocess import cleanup, prepare
@@ -29,6 +29,7 @@ EXPERIMENTAL = {
     "tropa": check_audio.make_check("tropa"),  # גלאי קול AI
     "voiceguard": check_audio.make_check("voiceguard"),  # גלאי קול AI, קל ומהיר
     "fingerprint": check_fingerprint.check,  # אורך, קצב פריימים ותגיות של הקובץ. בלי מודל
+    "motion": check_motion.check,  # המנוע המתמטי: איך התמונה זזה. בלי מודל, רק numpy
 }
 
 
