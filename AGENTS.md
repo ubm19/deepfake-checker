@@ -51,8 +51,9 @@ so keep changes small, readable and well commented.
 - `check_noise.py` (experimental, math engine part 4, numpy only): the camera's noise, on a 256x256
   crop at full resolution (scaling would erase it). In flat areas: noise strength, how much is
   perfectly clean, noise variance vs brightness (a real sensor has more noise in bright areas),
-  temporal and spatial correlation of the noise, kurtosis. Measures only. Compression changes noise,
-  so always compare these numbers with `color_bpp`.
+  temporal and spatial correlation of the noise, kurtosis. Measures only. Result on 172 social-media
+  videos: no number holds across rounds; platform compression erases most camera noise (median noise
+  is at the 8-bit quantization step). It may still matter for original files uploaded from a phone.
 - `checker/brain.py` ("the brain", experimental): our own ridge logistic regression in numpy over all
   the math numbers (fingerprint, motion, color, voice noise floor and digital silence, TikTok's AI label), with bits per pixel and the platform (from the URL,
   training only) as control variables that are learned but never affect the score. It runs after the other checks (`pipeline.AFTER`, gets their
@@ -78,6 +79,10 @@ so keep changes small, readable and well commented.
 New detection logic is our own math: numpy, ffmpeg and the Python standard library. No pretrained
 models, no model downloads, no external services. Every new signal starts as an experimental check
 that saves its raw numbers, gets measured with `run_tests.py`, and only then gets a score.
+A number counts only if it holds in **every** test round: `tests/labels.csv` has a `round` column
+(the collection round, 1, 2, 3, ...; new videos get the next number, at the end of the file), and
+`run_tests.py` prints the AUC of every math number per round and marks the ones that hold with ✓.
+As of round 4 only one does: digital silence in the voice (0.63, 0.56, 0.63, 0.78).
 The existing models and Sightengine stay until our own checks beat them on the numbers.
 
 ## Hard rules

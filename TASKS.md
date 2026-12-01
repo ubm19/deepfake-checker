@@ -155,6 +155,9 @@ kurtosis. Measure only (fake_score=None). Report the AUC of every number per tes
 for the older math numbers: which ones hold in all four rounds?
 ```
 
+התוצאה (PR #28): אף מספר של רעש המצלמה לא מחזיק בכל הסבבים. הדחיסה של הרשתות מוחקת כמעט את כל
+הרעש. מכל המנוע המתמטי, רק "שקט דיגיטלי בקול" מחזיק בכל ארבעת הסבבים.
+
 ## משימה 10: עוד סרטונים לבדיקה ⏸️
 
 ```
