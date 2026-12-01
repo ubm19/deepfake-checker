@@ -2,7 +2,7 @@
 import os
 from concurrent.futures import ThreadPoolExecutor
 
-from . import (check_audio, check_color, check_content, check_fingerprint, check_image, check_local,
+from . import (brain, check_audio, check_color, check_content, check_fingerprint, check_image, check_local,
                check_motion, check_signature, check_source, check_watermark)
 from .gallery import copy_keyframes
 from .judge import decide
@@ -35,10 +35,21 @@ EXPERIMENTAL = {
 }
 
 
+# בדיקות "מסכמות": רצות אחרי כל השאר, ומקבלות את התוצאות שלהן במקום את הסרטון.
+# גם הן ניסיוניות: רצות רק כשמבקשים אותן ב-EXPERIMENTAL_CHECKS, והשופט לא רואה אותן.
+AFTER = {
+    "brain": brain.check,  # המוח: נוסחה שלנו שמשקללת את כל המספרים (checker/brain.py)
+}
+
+
+def _wanted() -> list:
+    """השמות שביקשו במשתנה הסביבה EXPERIMENTAL_CHECKS."""
+    return [n.strip() for n in os.getenv("EXPERIMENTAL_CHECKS", "").split(",") if n.strip()]
+
+
 def active_checks() -> dict:
-    """הבדיקות שירוצו עכשיו: חמש הקבועות, ועוד הניסיוניות שביקשו."""
-    wanted = [n.strip() for n in os.getenv("EXPERIMENTAL_CHECKS", "").split(",") if n.strip()]
-    return {**CHECKS, **{n: EXPERIMENTAL[n] for n in wanted if n in EXPERIMENTAL}}
+    """הבדיקות שירוצו עכשיו: הקבועות, ועוד הניסיוניות שביקשו."""
+    return {**CHECKS, **{n: EXPERIMENTAL[n] for n in _wanted() if n in EXPERIMENTAL}}
 
 
 def _safe(name, fn, media) -> CheckResult:
@@ -63,6 +74,9 @@ def analyze(video_path: str, post: dict = None, frames_dir: str = None):
         with ThreadPoolExecutor(max_workers=len(checks)) as pool:
             futures = {name: pool.submit(_safe, name, fn, media) for name, fn in checks.items()}
             results = {name: fut.result() for name, fut in futures.items()}
+        for name in _wanted():  # הבדיקות המסכמות, אחרי שכל השאר סיימו
+            if name in AFTER:
+                results[name] = _safe(name, AFTER[name], results)
         if frames_dir:
             source = results.get("source")
             copy_keyframes(source.details.get("keyframes") if source else [], frames_dir)

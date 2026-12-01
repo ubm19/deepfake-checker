@@ -1,0 +1,189 @@
+"""בדיקות ל"מוח" (checker/brain.py) ולסקריפט האימון (train_brain.py). בלי סרטונים ובלי אינטרנט.
+
+את המתמטיקה בודקים על נתונים סינתטיים שהתשובה בהם ידועה, למשל: מספר אחד שקובע לבד מי מזויף.
+"""
+import json
+
+import numpy as np
+import pytest
+
+import train_brain
+from checker import brain, pipeline
+from checker.types import CheckResult, Media
+
+NAMES = [name for name, _l, _h in brain.FEATURES]
+
+
+def synthetic(n=60, seed=0):
+    """סרטונים מומצאים: המזויפים עם "דמיון יתר" גבוה יותר, וכל השאר רעש אקראי."""
+    rng = np.random.default_rng(seed)
+    rows, labels = [], []
+    for i in range(n):
+        fake = i % 2
+        row = {name: float(rng.uniform(0.1, 1.0)) for name in NAMES}
+        row["motion_coherence"] = 0.999 if fake else 0.95
+        row["motion_coherence"] -= float(rng.uniform(0, 0.004))
+        row["color_bpp"] = float(rng.uniform(0.01, 0.05))
+        rows.append(row)
+        labels.append(fake)
+    return rows, labels
+
+
+def test_transform():
+    assert brain.transform(None, "log") is None
+    assert brain.transform(0.999, "closeness") == pytest.approx(-np.log10(0.0011))
+    assert brain.transform(0.04, "sqrt") == pytest.approx(0.2)
+    assert brain.transform(-2.5, "plain") == -2.5
+    assert brain.transform(0.0, "log") == pytest.approx(np.log(1e-3))  # אפס לא שובר את הלוגריתם
+
+
+def test_standardize_turns_missing_into_average():
+    X = np.array([[1.0, 5.0], [3.0, 5.0], [np.nan, 5.0]])
+    Z, mean, std = brain.standardize(X)
+    assert mean[0] == pytest.approx(2.0)
+    assert Z[2, 0] == 0.0  # חסר = ממוצע
+    assert np.all(Z[:, 1] == 0.0)  # עמודה שלא משתנה לא מתחלקת באפס
+
+
+def test_fit_learns_the_signal():
+    rows, labels = synthetic()
+    model = brain.train(rows, labels)
+    weights = dict(zip([n for n, _l, _h in brain.ALL], model["weights"]))
+    assert weights["motion_coherence"] > 1.0  # הדפוס האמיתי קיבל משקל חיובי גדול
+    assert max(abs(w) for name, w in weights.items() if name != "motion_coherence") < weights["motion_coherence"]
+    scores = brain.predict(model, rows)
+    assert train_brain.auc(scores, labels) > 0.95
+
+
+def test_leave_one_out_is_honest():
+    """ברעש טהור, השאר-אחד-בחוץ לא אמור להראות הצלחה (בניגוד לבדיקה על נתוני האימון)."""
+    rows, _ = synthetic()
+    rng = np.random.default_rng(5)
+    random_labels = [int(v) for v in rng.integers(0, 2, len(rows))]
+    for row in rows:
+        row["motion_coherence"] = float(rng.uniform(0.9, 0.999))
+    loo = brain.leave_one_out(rows, random_labels)
+    assert len(loo) == len(rows) and np.all((loo >= 0) & (loo <= 1))
+    assert train_brain.auc(loo, random_labels) < 0.75
+
+
+def test_control_variable_never_changes_the_score():
+    """ביטים לפיקסל שמנבא מושלם את התשובה: נכנס ללמידה, אבל לא משנה את הציון."""
+    rows, labels = synthetic()
+    for row, y in zip(rows, labels):
+        row["color_bpp"] = 0.01 if y else 0.05
+    model = brain.train(rows, labels)
+    a = dict(rows[0], color_bpp=0.01)
+    b = dict(rows[0], color_bpp=0.05)
+    assert brain.predict(model, [a])[0] == pytest.approx(brain.predict(model, [b])[0])
+
+
+def test_values_from_results():
+    results = {
+        "fingerprint": CheckResult("fingerprint", None, 0.0, ["אין רמז"]),
+        "motion": CheckResult("motion", None, 0.0, ["נמדד"], details={"jitter": 0.4, "coherence": 0.99}),
+        "color": CheckResult("color", None, 0.0, ["נמדד"], details={"bpp": 0.02, "boiling": None}),
+    }
+    values = brain.values_from_results(results)
+    assert values == {"fingerprint": 0.0, "motion_jitter": 0.4, "motion_coherence": 0.99, "color_bpp": 0.02}
+    results["fingerprint"] = CheckResult("fingerprint", None, 0.0, ["שגיאה"], error="no metadata")
+    assert "fingerprint" not in brain.values_from_results(results)
+
+
+def _measured_results():
+    details_motion = {"jitter": 0.1, "volatility": 0.3, "coherence": 0.998, "volatility_small": 1.0}
+    details_color = {"flicker": 0.004, "drift": 0.1, "bright_clip": 0.0, "dark_clip": 0.01, "chroma_p95": 20.0,
+                     "saturation": 0.2, "boiling": 0.5, "spectral_slope": -2.7, "bpp": 0.02}
+    return {"fingerprint": CheckResult("fingerprint", 0.6, 0.3, ["10 שניות בדיוק"]),
+            "motion": CheckResult("motion", None, 0.0, ["נמדד"], details=details_motion),
+            "color": CheckResult("color", None, 0.0, ["נמדד"], details=details_color)}
+
+
+def write_model(tmp_path):
+    rows, labels = synthetic()
+    path = tmp_path / "w.json"
+    path.write_text(json.dumps(brain.train(rows, labels)), encoding="utf-8")
+    return str(path)
+
+
+def test_check_gives_a_score_and_the_top_reason(tmp_path):
+    res = brain.check(_measured_results(), path=write_model(tmp_path))
+    assert res.error is None and 0.0 <= res.fake_score <= 1.0
+    assert res.reasons[0].startswith("המוח") and "הכי השפיע" in res.reasons[0]
+    assert res.details["measured"] == len(brain.FEATURES)
+
+
+def test_check_without_weights_or_measurements(tmp_path):
+    assert brain.check(_measured_results(), path=str(tmp_path / "nothing.json")).error == "no weights"
+    only_fingerprint = {"fingerprint": CheckResult("fingerprint", 0.6, 0.3, ["רמז"])}
+    res = brain.check(only_fingerprint, path=write_model(tmp_path))
+    assert res.fake_score is None and res.error.startswith("only 1 of")
+
+
+def test_check_never_raises(tmp_path):
+    bad = tmp_path / "bad.json"
+    bad.write_text(json.dumps({"features": ["something_else"]}), encoding="utf-8")
+    res = brain.check(_measured_results(), path=str(bad))
+    assert res.fake_score is None and res.error
+
+
+def test_saved_weights_match_the_features():
+    """אם מוסיפים מספר ל-brain.FEATURES ושוכחים לאמן מחדש, הבדיקה הזו נכשלת."""
+    model = brain.load()
+    assert model is not None, "חסר checker/brain_weights.json: הריצו python train_brain.py"
+    assert model["features"] == [name for name, _l, _h in brain.ALL]
+    assert len(model["weights"]) == len(brain.ALL)
+
+
+def test_train_brain_reads_results_csv_and_reports(tmp_path, capsys, monkeypatch):
+    rows, labels = synthetic(40)
+    path = tmp_path / "results.csv"
+    columns = ["url", "expected", "set", "score_fingerprint", "fingerprint_ran"] + [n for n, _l, _h in brain.ALL
+                                                                                  if n != "fingerprint"]
+    lines = [",".join(columns)]
+    for i, (row, y) in enumerate(zip(rows, labels)):
+        values = [f"u{i}", "מזויף" if y else "אמיתי", "discovery" if i < 24 else "validation",
+                  "60" if y and i % 4 == 1 else "", "1"]
+        values += [str(row[n]) for n in columns[5:]]
+        lines.append(",".join(values))
+    lines.append("u_skip,אמיתי,validation,,,,,,,,,,,,,,,,")  # סרטון שלא נבדק: מדלגים
+    path.write_text("\n".join(lines) + "\n", encoding="utf-8")
+
+    loaded, ys, sets = train_brain.load_rows([str(path)])
+    assert len(loaded) == 40 and sum(ys) == 20 and sets.count("validation") == 16
+    assert loaded[1]["fingerprint"] == 0.6 and loaded[0]["fingerprint"] == 0.0
+
+    out_path = tmp_path / "weights.json"
+    monkeypatch.setattr(brain, "WEIGHTS_PATH", str(out_path))
+    train_brain.main([str(path)])
+    out = capsys.readouterr().out
+    assert "השאר-אחד-בחוץ" in out and "אימון על הישנים ובדיקה על החדשים" in out
+    saved = json.loads(out_path.read_text(encoding="utf-8"))
+    assert saved["trained_on"] == 40 and saved["fakes"] == 20
+
+    train_brain.main(["--dry", str(path)])
+    assert "לא שומרים" in capsys.readouterr().out
+
+
+def test_brain_runs_after_the_other_checks_only_when_asked(tmp_path, monkeypatch):
+    seen = {}
+
+    def fake_brain(results):
+        seen.update(results)
+        return CheckResult("brain", 0.5, 0.3, ["המוח"])
+
+    monkeypatch.setattr(pipeline, "prepare", lambda path: Media(video_path=path, workdir=str(tmp_path)))
+    monkeypatch.setattr(pipeline, "cleanup", lambda media: None)
+    monkeypatch.setattr(pipeline, "decide", lambda results: sorted(results))
+    monkeypatch.setattr(pipeline, "CHECKS", {"image": lambda m: CheckResult("image", 0.1)})
+    monkeypatch.setattr(pipeline, "AFTER", {"brain": fake_brain})
+
+    monkeypatch.delenv("EXPERIMENTAL_CHECKS", raising=False)
+    verdict, results = pipeline.analyze("x.mp4")
+    assert "brain" not in results
+
+    monkeypatch.setenv("EXPERIMENTAL_CHECKS", "brain")
+    verdict, results = pipeline.analyze("x.mp4")
+    assert results["brain"].fake_score == 0.5
+    assert "image" in seen  # המוח קיבל את התוצאות של שאר הבדיקות
+    assert verdict == ["image"]  # השופט לא רואה את המוח

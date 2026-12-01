@@ -14,6 +14,7 @@ CHECK_NAMES = {
     "fingerprint": "טביעת אצבע של הקובץ",
     "motion": "ניתוח תנועה",
     "color": "ניתוח צבע ואור",
+    "brain": "המוח",
 }
 
 

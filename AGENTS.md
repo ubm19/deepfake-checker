@@ -36,6 +36,12 @@ so keep changes small, readable and well commented.
 - `check_color.py` (experimental, math engine part 2, numpy only): brightness flicker, color drift,
   clipped/black pixels, chroma, saturation, "boiling" of flat areas after camera alignment, spectrum
   slope, and bits per pixel (a bias check, not a fake signal). Also measures only.
+- `checker/brain.py` ("the brain", experimental): our own ridge logistic regression in numpy over all
+  the math numbers (fingerprint, motion, color), with bits per pixel as a control variable that is
+  learned but never affects the score. It runs after the other checks (`pipeline.AFTER`, gets their
+  results). Weights live in `checker/brain_weights.json`; retrain with `python train_brain.py`
+  (prints leave-one-out and old->new numbers). Training data: `tests/brain_data.csv`. If you add a
+  number to `brain.FEATURES`, retrain, or `test_saved_weights_match_the_features` fails.
 - `check_watermark.py`: OCR with rapidocr for visible AI-tool watermarks such as "Sora", "Veo", "KlingAI"
   (nothing found = no information). Experimental: `checker/audio_detectors/` (local AI-voice
   detectors, same interface as `checker/detectors/` but `score(audio) -> float`), run through
