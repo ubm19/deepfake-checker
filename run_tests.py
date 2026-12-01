@@ -31,13 +31,17 @@ RED = "אדום"
 # הבדיקות, לפי הסדר שבו הן מודפסות ונשמרות בטבלה: חמש הקבועות ואז הגלאים המקומיים (ניסיוניים)
 CHECK_NAMES = {"signature": "חתימה", "source": "מקור", "image": "תמונה",
                "audio": "קול", "content": "תוכן", "detectra": "Detectra", "smaug": "Smaug",
-               "watermark": "סימן מים", "tropa": "קול Tropa", "voiceguard": "קול VoiceGuard"}
+               "watermark": "סימן מים", "tropa": "קול Tropa", "voiceguard": "קול VoiceGuard",
+               "fingerprint": "טביעת אצבע"}
 
 # הגלאים שמשווים ביניהם בסוף ההרצה (Sightengine וגם הגלאים המקומיים)
-DETECTOR_NAMES = ("image", "detectra", "smaug", "watermark", "tropa", "voiceguard")
+DETECTOR_NAMES = ("image", "detectra", "smaug", "watermark", "tropa", "voiceguard", "fingerprint")
 
 # בדיקות של "נמצא / לא נמצא": אם לא נמצא כלום אין ציון (אין מידע), אבל בהשוואה זה נספר "לא נתפס"
-PRESENCE_CHECKS = ("watermark",)
+PRESENCE_CHECKS = ("watermark", "fingerprint")
+
+# תגיות שיש כמעט בכל קובץ mp4 ולא מלמדות כלום. לא שומרים אותן בטבלה, כדי שיהיה מקום לחשובות.
+BORING_TAGS = ("major_brand", "minor_version", "compatible_brands", "language", "vendor_id")
 
 # שגיאות שהן מצב קבוע ולא תקלה (בדיקה שעוד לא נבנתה, גלאי שלא מותקן). לא מדפיסים אותן בכל שורה.
 KNOWN_ERRORS = ("not implemented", "not installed")
@@ -79,6 +83,12 @@ def score_columns(results) -> dict:
         cols[f"{name}_ran"] = "1" if res is not None and res.error is None else ""
     marks = (getattr(results.get("watermark"), "details", None) or {}).get("marks") or {}
     cols["watermark_marks"] = " ".join(f"{name}:{n}" for name, n in marks.items())  # כלי:מספר תמונות
+    # טביעת האצבע של הקובץ: המספרים הגולמיים, כדי שאפשר יהיה לחפש בהם דפוסים חדשים אחר כך
+    facts = getattr(results.get("fingerprint"), "details", None) or {}
+    cols["fingerprint_info"] = fingerprint_info(facts)
+    cols["fingerprint_hints"] = " ".join(facts.get("hints") or [])
+    tags = {k: v for k, v in (facts.get("tags") or {}).items() if not k.endswith(BORING_TAGS)}
+    cols["fingerprint_tags"] = "; ".join(f"{k}={v}" for k, v in tags.items())[:500]
     content_details = getattr(results.get("content"), "details", None) or {}
     patterns = content_details.get("patterns") or {}
     cols["patterns"] = "; ".join(f"{group}: {', '.join(words)}" for group, words in patterns.items())
@@ -92,6 +102,23 @@ def score_columns(results) -> dict:
     return cols
 
 
+def fingerprint_info(facts: dict) -> str:
+    """שורה קצרה מהמספרים של טביעת האצבע, למשל "8.02s 24fps 720x1280 h264 audio". ריק אם אין."""
+    if not facts:
+        return ""
+    parts = []
+    if facts.get("duration"):
+        parts.append(f"{facts['duration']}s")
+    if facts.get("fps"):
+        parts.append(f"{facts['fps']:g}fps")
+    if facts.get("width") and facts.get("height"):
+        parts.append(f"{facts['width']}x{facts['height']}")
+    if facts.get("codec"):
+        parts.append(str(facts["codec"]))
+    parts.append("audio" if facts.get("has_audio") else "no-audio")
+    return " ".join(parts)
+
+
 def scores_line(cols: dict) -> str:
     """שורה קצרה למסך, למשל: "חתימה - | מקור - | תמונה 12% (5 8 12 30) | קול - | תוכן 10%"."""
     parts = []
@@ -102,6 +129,8 @@ def scores_line(cols: dict) -> str:
             text += f" ({cols[f'{name}_frames']})"
         if name == "watermark" and cols.get("watermark_marks"):
             text += f" ({cols['watermark_marks']})"
+        if name == "fingerprint" and cols.get("fingerprint_info"):
+            text += f" ({cols['fingerprint_info']})"
         parts.append(text)
     line = " | ".join(parts)
     if cols.get("patterns"):

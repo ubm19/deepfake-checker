@@ -24,8 +24,10 @@ so keep changes small, readable and well commented.
   (`run_tests.py` does). Their results are measured, but the judge never sees them until they are
   calibrated with numbers (rule 3). Today: `smaug` is a regular check that can only make a video
   yellow (`judge.LOCAL`), never red on its own; `watermark` is regular: alone it gives yellow, and
-  red only together with another detector (`judge.WATERMARK`); `detectra`, `tropa` and `voiceguard`
-  are experimental.
+  red only together with another detector (`judge.WATERMARK`); `detectra`, `tropa`, `voiceguard`
+  and `fingerprint` are experimental.
+- `check_fingerprint.py` (experimental, no model): hints from the file itself (ffprobe): an exact
+  generator length (4, 5, 6, 8, 10, 12, 15 s), 24 fps, an AI tool name in the tags. No hint = None.
 - `check_watermark.py`: OCR with rapidocr for visible AI-tool watermarks such as "Sora", "Veo", "KlingAI"
   (nothing found = no information). Experimental: `checker/audio_detectors/` (local AI-voice
   detectors, same interface as `checker/detectors/` but `score(audio) -> float`), run through

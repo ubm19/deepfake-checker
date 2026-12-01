@@ -80,3 +80,13 @@ Then make the slowest step faster without losing accuracy: for example a smaller
 for long videos, transcribing only the first 60 seconds, or fewer keyframes. Report before/after
 timings in the PR description.
 ```
+
+## משימה 7: טביעת אצבע של הקובץ, בלי מודל (ניסיוני) ✅
+
+```
+Read AGENTS.md first. Add an experimental check (checker/check_fingerprint.py, no model) that reads
+media.metadata (ffprobe) and looks for hints of AI video tools: an exact length that generators offer
+(4, 5, 6, 8, 10, 12, 15 s), 24 fps, or an AI tool name in the file tags. No hint = None (no information).
+Register it in pipeline.EXPERIMENTAL so the judge never sees it, save the raw numbers in results.csv,
+and measure it on tests/labels.csv with the benchmark workflow. Report the numbers in the PR.
+```
