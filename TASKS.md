@@ -145,6 +145,16 @@ and test on it. Retrain and save the weights. The next test set (4) is the clean
 weights, so do not retrain again before it has been measured. The brain stays experimental.
 ```
 
+## משימה 20: המנוע המתמטי, חלק 4: הרעש של המצלמה ✅
+
+```
+Read AGENTS.md first. Add an experimental check (checker/check_noise.py, numpy only) that measures
+the camera's noise on a full-resolution crop: noise strength in flat areas, how much is perfectly
+clean, noise variance vs brightness (shot noise), temporal and spatial correlation of the noise and
+kurtosis. Measure only (fake_score=None). Report the AUC of every number per test round, and also
+for the older math numbers: which ones hold in all four rounds?
+```
+
 ## משימה 10: עוד סרטונים לבדיקה ⏸️
 
 ```
