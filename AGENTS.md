@@ -46,6 +46,11 @@ so keep changes small, readable and well commented.
   (nothing found = no information). Experimental: `checker/audio_detectors/` (local AI-voice
   detectors, same interface as `checker/detectors/` but `score(audio) -> float`), run through
   `check_audio.make_check(name)`. The regular `audio` check still returns None until calibrated.
+- `eval_ai/` is a separate research tool, not part of the app: it asks AI assistants (Claude via the API,
+  or answers copied by hand from chat apps) whether each labeled video is AI, in Hebrew and English,
+  with and without social pressure, and measures false alarms, the "liar's dividend", sycophancy and
+  calibration. It may call a paid API with the researcher's own key or research credits (rule 4 still
+  applies: keys only from environment variables). The app must never import it. See `eval_ai/README.md`.
 - `.github/workflows/benchmark.yml` runs `run_tests.py` on GitHub in 4 parallel shards and prints a
   detector comparison (Actions > benchmark > Run workflow). No secrets are used there.
 

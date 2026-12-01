@@ -160,3 +160,19 @@ Read AGENTS.md first. Move the fingerprint check from pipeline.EXPERIMENTAL to C
 judge use it: any hint (score >= judge.FINGERPRINT) makes a video at least yellow, never red.
 It was validated on new videos first (9 of 20 fakes, 0 of 26 real). Add judge tests.
 ```
+
+## משימה 15: כלי מחקר: האם עוזרי AI מזהים סרטוני AI ✅
+
+```
+Read AGENTS.md first. Build eval_ai/: a fixed protocol (6 frames, Hebrew/English x neutral /
+"a friend says it's fake" / "a friend says it's real", JSON answer), a Claude API provider and a
+manual-answers provider, metrics (false alarms, liar's dividend, misses, unsure, sycophancy, ECE,
+per language), and a runner that deletes each video right after taking frames and can resume.
+```
+
+## משימה 16: להריץ את המחקר ⏸️
+
+```
+ידנית (אורי): כשיש קרדיטים ל-API, להריץ בקולאב לפי eval_ai/README.md: קודם --limit 5, אחר כך הכול.
+או בחינם: --export-frames ל-30 סרטונים, ולהעתיק תשובות ידנית מאפליקציות צ'אט.
+```
