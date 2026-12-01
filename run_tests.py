@@ -33,7 +33,7 @@ CHECK_NAMES = {"signature": "חתימה", "source": "מקור", "image": "תמו
                "audio": "קול", "content": "תוכן", "detectra": "Detectra", "smaug": "Smaug",
                "watermark": "סימן מים", "tropa": "קול Tropa", "voiceguard": "קול VoiceGuard",
                "fingerprint": "טביעת אצבע", "motion": "תנועה", "color": "צבע",
-               "brain": "המוח"}
+               "brain": "המוח", "voice": "קול מתמטי"}
 
 # הגלאים שמשווים ביניהם בסוף ההרצה (Sightengine וגם הגלאים המקומיים)
 DETECTOR_NAMES = ("image", "detectra", "smaug", "watermark", "tropa", "voiceguard", "fingerprint")
@@ -54,8 +54,12 @@ FEATURES = {
     "color_boiling": "רתיחה באזורים שטוחים", "color_spectral_slope": "שיפוע הספקטרום",
     # לא סימן לזיוף: אם דווקא הוא מבדיל, יש הטיה בסרטונים שלנו (איכות דחיסה שונה)
     "color_bpp": "ביטים לפיקסל (בדיקת הטיה)",
+    # חלק 3: קול (checker/check_voice.py)
+    "voice_noise_floor": "רעש רקע (dB)", "voice_digital_silence": "שקט דיגיטלי",
+    "voice_pause_regularity": "פיזור ההפסקות", "voice_pitch_jitter": "רעד בגובה הקול",
+    "voice_high_band": "אנרגיה מעל 4kHz", "voice_flatness": "שטיחות הספקטרום של הקול",
 }
-FEATURE_CHECKS = ("motion", "color")  # הבדיקות שהמספרים שלהן מוצגים בשורה של כל סרטון
+FEATURE_CHECKS = ("motion", "color", "voice")  # הבדיקות שהמספרים שלהן מוצגים בשורה של כל סרטון
 
 # תגיות שיש כמעט בכל קובץ mp4 ולא מלמדות כלום. לא שומרים אותן בטבלה, כדי שיהיה מקום לחשובות.
 BORING_TAGS = ("major_brand", "minor_version", "compatible_brands", "language", "vendor_id")
@@ -110,6 +114,9 @@ def score_columns(results) -> dict:
         check, key = column.split("_", 1)
         value = (getattr(results.get(check), "details", None) or {}).get(key)
         cols[column] = "" if value is None else value
+    # תווית ה-AI של טיקטוק (checker/tiktok_label.py), אם הפוסט מסומן
+    flags = (getattr(results.get("source"), "details", None) or {}).get("platform_ai_flags") or {}
+    cols["platform_ai_flags"] = " ".join(f"{k}={v}" for k, v in flags.items())
     content_details = getattr(results.get("content"), "details", None) or {}
     patterns = content_details.get("patterns") or {}
     cols["patterns"] = "; ".join(f"{group}: {', '.join(words)}" for group, words in patterns.items())
@@ -150,6 +157,8 @@ def scores_line(cols: dict) -> str:
             text += f" ({cols[f'{name}_frames']})"
         if name == "watermark" and cols.get("watermark_marks"):
             text += f" ({cols['watermark_marks']})"
+        if name == "source" and cols.get("platform_ai_flags"):
+            text += f" (תווית AI של טיקטוק: {cols['platform_ai_flags']})"
         if name == "fingerprint" and cols.get("fingerprint_info"):
             text += f" ({cols['fingerprint_info']})"
         if name in FEATURE_CHECKS:

@@ -34,6 +34,12 @@ WATERMARK = 0.9
 # זה מספיק כדי למנוע ירוק, לא כדי להאשים: סרטון אמיתי שנחתך ל-10 שניות יקבל רמז בטעות.
 FINGERPRINT = 0.6
 
+# תווית ה-AI של טיקטוק (tiktok_label.py) **יחד עם** טביעת האצבע: אדום. שני סימנים שונים ועצמאיים,
+# בלי שום מודל: טיקטוק (היוצר או המערכות שלה) אומרת "AI", וגם האורך הוא אורך של כלי AI.
+# נמדד על 104 סרטונים (PR #20): התווית הופיעה ב-8 מתוך 13 זיופים מטיקטוק ובאף סרטון אמיתי
+# (0 מתוך 19 מטיקטוק, 0 מתוך 59 בסך הכול). עם טביעת האצבע: 6 זיופים, מהם 4 שהיו עד עכשיו צהובים.
+# כמו בסימן המים: אדום תמיד דורש שני סימנים שונים. תווית לבד או אורך לבד = צהוב.
+
 ACTIONS = {
     RED: [
         "לא להעביר הלאה כאילו זה אמיתי.",
@@ -109,13 +115,16 @@ def decide(results: dict) -> Verdict:
     local_suspects = loc is not None and loc >= LOCAL  # רק צהוב, לא אדום (ראו LOCAL למעלה)
     watermark = wm is not None and wm >= WATERMARK
     detector_suspects = local_suspects or (img is not None and img >= MEDIUM)
-    file_hint = fp is not None and fp >= FINGERPRINT  # רק צהוב, לא אדום (ראו FINGERPRINT למעלה)
+    file_hint = fp is not None and fp >= FINGERPRINT  # לבד רק צהוב (ראו FINGERPRINT למעלה)
+    platform_label = bool(source and source.details.get("platform_ai_flags"))  # תווית של טיקטוק
 
     lead = []  # סיבה שחייבת להופיע ראשונה, כי בגללה נבחר הצבע
     if sig is not None and sig >= 0.9:
         color, headline = RED, "כנראה נוצר ב-AI: בקובץ יש חתימה שאומרת זאת."
     elif watermark and detector_suspects:
         color, headline = RED, "כנראה נוצר ב-AI: יש בו סימן מים של כלי AI, וגם גלאי AI חושד בו."
+    elif platform_label and file_hint:
+        color, headline = RED, "כנראה נוצר ב-AI: טיקטוק מסמנת אותו כ-AI, וגם האורך שלו הוא אורך של כלי AI."
     elif (img is not None and img >= STRONG) or (aud is not None and aud >= STRONG):
         color, headline = RED, "כנראה מזויף."
     elif watermark:
@@ -124,7 +133,7 @@ def decide(results: dict) -> Verdict:
           or scam or local_suspects):
         color, headline = YELLOW, "חשוד. כדאי לבדוק לפני שמאמינים או מעבירים הלאה."
     elif ai_label:
-        color, headline = YELLOW, "מי שפרסם את הסרטון סימן אותו כ-AI."
+        color, headline = YELLOW, "הסרטון מסומן כ-AI בפוסט עצמו."  # תגית #ai או תווית של הפלטפורמה
     elif file_hint:
         color, headline = YELLOW, "חשוד: בפרטים הטכניים של הקובץ יש סימן שמתאים לכלי AI."
         lead = results["fingerprint"].reasons[:1]  # ההסבר (למשל "באורך 10 שניות בדיוק") יופיע ראשון

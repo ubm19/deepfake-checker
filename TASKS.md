@@ -105,7 +105,7 @@ frame-to-frame change and max similarity of adjacent frames. Return fake_score=N
 raw numbers, and make run_tests.py print an AUC per number. Measure with the benchmark workflow.
 ```
 
-## משימה 9: תווית ה-AI של טיקטוק
+## משימה 9: תווית ה-AI של טיקטוק ✅
 
 ```
 Read AGENTS.md first. TikTok marks AI videos in its own post data (fields named aigcLabelType and
@@ -116,6 +116,15 @@ post dict, and in check_source.py treat a label like an #ai hashtag (at most yel
 come from third-party docs, so look for them anywhere in the JSON. Tests with sample JSON, no network.
 ```
 
+## משימה 17: תווית של טיקטוק + אורך של כלי AI = אדום ✅
+
+```
+Read AGENTS.md first. In judge.py: TikTok's own AI label (source details platform_ai_flags) together
+with a fingerprint hint makes a video red; each alone stays yellow. Measured on 104 videos: the label
+was on 8 of 13 TikTok fakes and on no real video. Confirm with the benchmark that real videos stay
+at 0 red.
+```
+
 ## משימה 10: עוד סרטונים לבדיקה ⏸️
 
 ```
@@ -124,7 +133,7 @@ come from third-party docs, so look for them anywhere in the JSON. Tests with sa
 כדי שהמנוע לא ילמד "ערוץ חדשות = אמיתי" במקום "מזויף או לא".
 ```
 
-## משימה 11: המנוע המתמטי, חלק 2: קול
+## משימה 11: המנוע המתמטי, חלק 3: קול ✅
 
 ```
 Read AGENTS.md first. Add checker/check_voice_math.py (experimental, numpy only, no model) on
