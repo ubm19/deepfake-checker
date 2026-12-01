@@ -124,7 +124,7 @@ come from third-party docs, so look for them anywhere in the JSON. Tests with sa
 כדי שהמנוע לא ילמד "ערוץ חדשות = אמיתי" במקום "מזויף או לא".
 ```
 
-## משימה 11: המנוע המתמטי, חלק 2: קול
+## משימה 11: המנוע המתמטי, חלק 3: קול ✅
 
 ```
 Read AGENTS.md first. Add checker/check_voice_math.py (experimental, numpy only, no model) on

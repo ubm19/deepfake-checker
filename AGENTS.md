@@ -27,8 +27,8 @@ so keep changes small, readable and well commented.
   calibrated with numbers (rule 3). Today: `smaug` is a regular check that can only make a video
   yellow (`judge.LOCAL`), never red on its own; `watermark` is regular: alone it gives yellow, and
   red only together with another detector (`judge.WATERMARK`); `fingerprint` is regular and can only
-  make a video yellow (`judge.FINGERPRINT`), never red; `detectra`, `tropa`, `voiceguard`, `motion`
-  and `color` are experimental.
+  make a video yellow (`judge.FINGERPRINT`), never red; `detectra`, `tropa`, `voiceguard`, `motion`,
+  `color` and `voice` are experimental.
 - `check_fingerprint.py` (regular, no model): hints from the file itself (ffprobe): an exact
   generator length (4, 5, 6, 8, 10, 12, 15 s), 24 fps, an AI tool name in the tags. No hint = None.
   Validated on new videos before it reached the judge (9 of 20 fakes, 0 of 26 real).
@@ -38,6 +38,9 @@ so keep changes small, readable and well commented.
 - `check_color.py` (experimental, math engine part 2, numpy only): brightness flicker, color drift,
   clipped/black pixels, chroma, saturation, "boiling" of flat areas after camera alignment, spectrum
   slope, and bits per pixel (a bias check, not a fake signal). Also measures only.
+- `check_voice.py` (experimental, math engine part 3, numpy only, on the 16 kHz wav): noise floor in the
+  quiet parts, digital silence, how even the pauses are, pitch jitter (autocorrelation), energy above
+  4 kHz and spectral flatness. Measures only; background music confuses all of these.
 - `checker/brain.py` ("the brain", experimental): our own ridge logistic regression in numpy over all
   the math numbers (fingerprint, motion, color), with bits per pixel as a control variable that is
   learned but never affects the score. It runs after the other checks (`pipeline.AFTER`, gets their
