@@ -13,6 +13,10 @@ so keep changes small, readable and well commented.
 - `checker/preprocess.py` turns a video into `Media` (keyframes + 16 kHz mono wav) with ffmpeg.
 - Five check modules, each exposing `check(media: Media) -> CheckResult`:
   `check_signature.py`, `check_source.py`, `check_image.py`, `check_audio.py`, `check_content.py`.
+- `check_source.py` also reads the file's metadata (`metadata_hints`: writer program, device, resolution,
+  fps, bitrate, re-encoded or not, a WhatsApp-like guess) into `details["file_meta"]`, with at most one
+  Hebrew reason added last, so the first reason (the one the judge shows) never changes. It never gives
+  a score: metadata is easy to fake.
 - `checker/judge.py` `decide(results) -> Verdict` maps scores to a color.
 - `checker/report.py` renders the Hebrew report. `checker/pipeline.py` runs everything.
   Light checks run in parallel; the CPU-heavy ones (`pipeline.HEAVY`: local models, Whisper, OCR) run

@@ -6,12 +6,17 @@
    וסרטון ישן שמופץ כחדשות של היום הוא בדיוק "סרטון אמיתי בהקשר שקרי".
 2. תמונות המפתח, שהמשתמש יכול לחפש בחיפוש תמונות הפוך.
 
+3. הפרטים הטכניים שבתוך הקובץ (מטא-דאטה, מ-ffprobe): איזו תוכנה כתבה אותו, איזה מכשיר צילם,
+   רזולוציה, קצב פריימים, והאם נראה שהוא נדחס מחדש (למשל בוואטסאפ או ברשת חברתית).
+   את כל אלה קל מאוד לשנות, ולכן הם רק נשמרים ב-details ומוסיפים לכל היותר הסבר אחד, בלי ציון.
+
 הבדיקה הזו לא קובעת לבד שסרטון מזויף: סימון AI בפוסט מדליק לכל היותר צהוב,
 וגם תאריך ישן רק מזהיר.
 """
 import re
 from datetime import date, datetime, timezone
 
+from .check_fingerprint import file_facts
 from .types import CheckResult, Media
 
 LENS_URL = "https://lens.google.com/"
@@ -76,6 +81,138 @@ def find_ai_labels(post: dict) -> list:
     return found
 
 
+# --- רמזים מהמטא-דאטה (משימה 2) ---
+# file_facts (מ-check_fingerprint.py) כבר אוסף את כל התגיות של הקובץ, עם קידומת:
+# "format." לתגיות של הקובץ כולו, "video." ו-"audio." לתגיות של כל ערוץ.
+
+# תגיות של יצרן ודגם המכשיר. אייפון כותב אותן תמיד; הרבה טלפוני אנדרואיד לא כותבים אותן.
+MAKE_KEYS = ("format.com.apple.quicktime.make", "format.com.android.manufacturer", "format.make")
+MODEL_KEYS = ("format.com.apple.quicktime.model", "format.com.android.model", "format.model")
+# תגיות של התוכנה שבמכשיר (למשל גרסת iOS או אנדרואיד)
+SOFTWARE_KEYS = ("format.com.apple.quicktime.software", "format.software", "format.com.android.version")
+
+# כל תוכנה שכותבת קובץ וידאו משאירה "חתימה" בשם של הערוצים (handler_name). כמה חתימות מוכרות:
+HANDLER_WRITERS = {
+    "videohandler": "ffmpeg", "soundhandler": "ffmpeg",  # ffmpeg: האתרים, תוכנות עריכה והורדה
+    "videohandle": "Android", "soundhandle": "Android",  # הכלי המובנה של אנדרואיד (מצלמה, וואטסאפ...)
+    "core media video": "Apple", "core media audio": "Apple",  # הכלי המובנה של אפל (מצלמה, אפליקציות)
+}
+
+# וואטסאפ מקטין סרטונים ל-720p לכל היותר (הצלע הקצרה) ובקצב נתונים נמוך.
+# גם רשתות חברתיות עושות דברים דומים, אז זה רק ניחוש, למחקר.
+SMALL_SIDE = 720
+SMALL_KBPS = 2500
+
+# הסוף של כל הסבר על הפרטים הטכניים: הם לא מעידים על זיוף, וקל לזייף אותם
+EASY_TO_FAKE = "זה קורה גם לסרטונים אמיתיים, ופרטים טכניים קל לזייף, אז אין כאן רמז לכאן או לכאן."
+
+
+def _first(tags: dict, keys) -> str:
+    """הערך הראשון שקיים מתוך רשימת תגיות, או מחרוזת ריקה."""
+    for key in keys:
+        value = str(tags.get(key) or "").strip()
+        if value:
+            return value
+    return ""
+
+
+def _clean(text: str, limit: int = 40) -> str:
+    """משאיר רק אותיות, ספרות ורווחים, כי הטקסט מגיע מהקובץ ויכול להיות כל דבר."""
+    return re.sub(r"[^\w .\-]", "", text)[:limit].strip()
+
+
+def _writer(tags: dict, handlers: list):
+    """מנחש איזו תוכנה כתבה את הקובץ, לפי החתימות שהיא משאירה. None = לא ידוע."""
+    values = " ".join(tags.values()).lower()
+    if "lavf" in values or "lavc" in values:  # Lavf/Lavc = הספריות של ffmpeg
+        return "ffmpeg"
+    if any("produced by google" in h.lower() for h in handlers):  # יוטיוב: "...produced by Google Inc."
+        return "Google"
+    for handler in handlers:
+        if handler.strip().lower() in HANDLER_WRITERS:
+            return HANDLER_WRITERS[handler.strip().lower()]
+    if any(key.startswith("format.com.apple.") for key in tags):
+        return "Apple"
+    if any(key.startswith("format.com.android.") for key in tags):
+        return "Android"
+    return None
+
+
+def metadata_hints(metadata: dict, via_link: bool = False) -> dict:
+    """אוסף רמזים מהפלט של ffprobe. פונקציה טהורה: מקבלת מילון ומחזירה מילון.
+
+    via_link: האם הסרטון הגיע מקישור (רשת חברתית). רשתות חברתיות תמיד דוחסות סרטונים מחדש.
+    מחזיר מילון ריק אם אין מטא-דאטה בכלל.
+    """
+    if not metadata:
+        return {}
+    facts = file_facts(metadata)
+    tags = facts["tags"]
+    handlers = [value for key, value in tags.items() if key.endswith(".handler_name")]
+
+    device = _clean(" ".join(v for v in (_first(tags, MAKE_KEYS), _first(tags, MODEL_KEYS)) if v))
+    software = _first(tags, SOFTWARE_KEYS)
+    if software and tags.get("format.com.android.version") == software:
+        software = "Android " + software
+    writer = _writer(tags, handlers)
+
+    width, height = facts.get("width"), facts.get("height")
+    short_side = min(width, height) if width and height else None
+    try:
+        kbps = round(float((metadata.get("format") or {}).get("bit_rate")) / 1000)
+    except (TypeError, ValueError):
+        kbps = None
+
+    # האם הקובץ נדחס או נשמר מחדש (ולא יצא ישר מהמצלמה)?
+    if device:
+        reencoded = False  # יש יצרן ודגם: כנראה ישר מהמצלמה (או שמי שערך שמר אותם)
+    elif via_link or writer in ("ffmpeg", "Google", "Apple"):
+        reencoded = True  # אייפון כותב תמיד יצרן ודגם, אז קובץ של אפל בלעדיהם נשמר מחדש באפליקציה
+    else:
+        reencoded = None  # למשל אנדרואיד בלי יצרן ודגם: הרבה מצלמות אנדרואיד לא כותבות אותם
+
+    # ניחוש: קובץ שהועלה (לא מקישור), בלי פרטי מצלמה, קטן ובקצב נתונים נמוך, כמו מוואטסאפ
+    messaging_app_like = bool(
+        not via_link and not device and short_side and short_side <= SMALL_SIDE
+        and kbps and kbps <= SMALL_KBPS
+    )
+
+    orientation = None
+    if width and height:
+        orientation = "portrait" if height > width else "landscape" if width > height else "square"
+
+    return {
+        "brand": str(tags.get("format.major_brand") or "").strip() or None,  # סוג המכולה, למשל isom או qt
+        "encoder": tags.get("format.encoder") or tags.get("video.encoder") or None,
+        "handlers": handlers,
+        "software": software or None,
+        "device": device or None,
+        "writer": writer,
+        "resolution": f"{width}x{height}" if width and height else None,
+        "orientation": orientation,
+        "fps": facts.get("fps"),
+        "bitrate_kbps": kbps,
+        "reencoded": reencoded,
+        "messaging_app_like": messaging_app_like,
+    }
+
+
+def metadata_reason(hints: dict, via_link: bool = False):
+    """לכל היותר הסבר אחד קצר בעברית על הפרטים הטכניים, או None אם אין מה לומר."""
+    if not hints:
+        return None
+    if hints.get("device"):
+        return (f"בפרטים הטכניים של הקובץ כתוב שהוא צולם ב-{hints['device']}. "
+                "פרטים כאלה קל לזייף, אז זו לא הוכחה שהסרטון אמיתי.")
+    if via_link and hints.get("reencoded"):
+        return ("הרשת החברתית דחסה את הסרטון מחדש ומחקה את הפרטים הטכניים המקוריים שלו "
+                "(למשל איזו מצלמה צילמה). " + EASY_TO_FAKE)
+    if hints.get("reencoded") or hints.get("messaging_app_like"):
+        return ("הקובץ נדחס או נשמר מחדש (למשל בוואטסאפ, בעריכה או בהורדה מאתר), "
+                "ולכן אין בו פרטים על המצלמה המקורית. " + EASY_TO_FAKE)
+    return None
+
+
 def check(media: Media, today: date = None) -> CheckResult:
     today = today or date.today()
     post = media.post or {}
@@ -120,5 +257,18 @@ def check(media: Media, today: date = None) -> CheckResult:
 
     reasons.append("כדי לבדוק אם הסרטון ישן או מוצא מהקשרו, חפשו את תמונות המפתח "
                    "ב-Google Lens או ב-TinEye ובדקו מתי הופיעו לראשונה.")
+
+    # רמזים מהמטא-דאטה: רק לתיעוד ולהסבר, בלי ציון (קל לזייף אותם).
+    # ההסבר נכנס בסוף הרשימה, כדי שהסיבה הראשונה (שהשופט מציג) לא תשתנה.
+    try:
+        via_link = bool(post)
+        hints = metadata_hints(media.metadata, via_link=via_link)
+        if hints:
+            details["file_meta"] = hints
+            text = metadata_reason(hints, via_link=via_link)
+            if text:
+                reasons.append(text)
+    except Exception as exc:  # חוק 1: מטא-דאטה מוזרה לא תפיל את הבדיקה
+        details["file_meta_error"] = f"{type(exc).__name__}: {exc}"[:200]
 
     return CheckResult("source", score, confidence, reasons, details=details)

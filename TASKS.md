@@ -36,7 +36,7 @@ Add any packages to requirements.txt. Add tests in tests/ that mock the model (n
 Keep the total extra time under 20 seconds per video on CPU.
 ```
 
-## משימה 2: רמזים מהמטא-דאטה (שכבה 2)
+## משימה 2: רמזים מהמטא-דאטה (שכבה 2) ✅
 
 ```
 Read AGENTS.md first. Extend checker/check_source.py to collect extra hints from media.metadata
