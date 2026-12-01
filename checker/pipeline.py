@@ -86,7 +86,7 @@ def analyze(video_path: str, post: dict = None, frames_dir: str = None):
     media.post = post or {}
     try:
         checks = active_checks()
-        with ThreadPoolExecutor(max_workers=len(checks)) as pool:
+        with ThreadPoolExecutor(max_workers=1) as pool:  # BENCH ONLY: one check at a time
             futures = {name: pool.submit(_safe, name, fn, media) for name, fn in checks.items()}
             results = {name: fut.result() for name, fut in futures.items()}
         for name in _wanted():  # הבדיקות המסכמות, אחרי שכל השאר סיימו
