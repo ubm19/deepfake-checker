@@ -77,7 +77,7 @@ reverse-search them. Keyframes are deleted by cleanup(), so copy them to a temp 
 cleaned up on the next run. Keep the interface right-to-left and simple.
 ```
 
-## משימה 6: מהירות (מטרה: פחות מ-60 שניות לבדיקה)
+## משימה 6: מהירות (מטרה: פחות מ-60 שניות לבדיקה) ✅
 
 ```
 Read AGENTS.md first. Measure how long each check takes (add timing to CheckResult.details).
@@ -85,6 +85,9 @@ Then make the slowest step faster without losing accuracy: for example a smaller
 for long videos, transcribing only the first 60 seconds, or fewer keyframes. Report before/after
 timings in the PR description.
 ```
+
+נעשה ב-PR #27: כל בדיקה נמדדת, והבדיקות הכבדות רצות אחת אחרי השנייה במקום לריב על המעבד
+(חציון 36.5 ← 29.2 שניות על 60 סרטונים, אותם צבעים בדיוק). מה שנשאר הכי איטי: Smaug, כ-20 שניות לבד.
 
 ## משימה 7: טביעת אצבע של הקובץ, בלי מודל (ניסיוני) ✅
 

@@ -1,5 +1,7 @@
-"""מריץ את כל הבדיקות במקביל, מעביר לשופט, ומוחק את הקבצים הזמניים."""
+"""מריץ את כל הבדיקות במקביל (את הכבדות אחת אחת), מעביר לשופט, ומוחק את הקבצים הזמניים."""
 import os
+import threading
+import time
 from concurrent.futures import ThreadPoolExecutor
 
 from . import (brain, check_audio, check_color, check_content, check_fingerprint, check_image, check_local,
@@ -43,6 +45,14 @@ AFTER = {
 }
 
 
+# בדיקות "כבדות": מודלים מקומיים, תמלול וקריאת טקסט. כל אחת מהן תופסת את כל המעבד, וכשהן רצות
+# יחד הן רק מאטות זו את זו. במדידה (משימה 6, 60 סרטונים): התמלול לקח 4 שניות כשרץ לבד,
+# ו-27 שניות כשרץ יחד עם Smaug. לכן רק בדיקה כבדה אחת רצה בכל רגע (גם כשכמה אנשים בודקים יחד).
+# הבדיקות הקלות, וגם אלה שמחכות לרשת (כמו Sightengine), ממשיכות לרוץ במקביל אליהן.
+HEAVY = {"content", "smaug", "watermark", "detectra", "tropa", "voiceguard"}
+_heavy_lock = threading.Lock()
+
+
 def _wanted() -> list:
     """השמות שביקשו במשתנה הסביבה EXPERIMENTAL_CHECKS."""
     return [n.strip() for n in os.getenv("EXPERIMENTAL_CHECKS", "").split(",") if n.strip()]
@@ -54,11 +64,32 @@ def active_checks() -> dict:
 
 
 def _safe(name, fn, media) -> CheckResult:
-    """בדיקה שנכשלה לא מפילה את כל הדוח."""
+    """בדיקה שנכשלה לא מפילה את כל הדוח.
+
+    גם מודד כמה שניות הבדיקה לקחה, ושם ב-details["run_seconds"] (בשביל משימה 6: מהירות).
+    זה הזמן "על השעון" מרגע שהבדיקה התחילה, בלי ההמתנה לתור של הבדיקות הכבדות (ראו _run).
+    """
+    start = time.perf_counter()
     try:
-        return fn(media)
+        result = fn(media)
     except Exception as exc:
-        return CheckResult(name, None, 0.0, ["הבדיקה נכשלה הפעם."], error=str(exc)[:300])
+        result = CheckResult(name, None, 0.0, ["הבדיקה נכשלה הפעם."], error=str(exc)[:300])
+    seconds = round(time.perf_counter() - start, 2)
+    try:
+        if not isinstance(result.details, dict):  # ליתר ביטחון, אם בדיקה החזירה details=None
+            result.details = {}
+        result.details["run_seconds"] = seconds
+    except Exception:
+        pass  # המדידה היא רק תוספת. אסור שהיא תפיל את הדוח
+    return result
+
+
+def _run(name, fn, media) -> CheckResult:
+    """מריץ בדיקה אחת. בדיקה כבדה (HEAVY) מחכה בתור עד שהכבדה הקודמת מסיימת."""
+    if name in HEAVY:
+        with _heavy_lock:
+            return _safe(name, fn, media)
+    return _safe(name, fn, media)
 
 
 def analyze(video_path: str, post: dict = None, frames_dir: str = None):
@@ -73,7 +104,7 @@ def analyze(video_path: str, post: dict = None, frames_dir: str = None):
     try:
         checks = active_checks()
         with ThreadPoolExecutor(max_workers=len(checks)) as pool:
-            futures = {name: pool.submit(_safe, name, fn, media) for name, fn in checks.items()}
+            futures = {name: pool.submit(_run, name, fn, media) for name, fn in checks.items()}
             results = {name: fut.result() for name, fut in futures.items()}
         for name in _wanted():  # הבדיקות המסכמות, אחרי שכל השאר סיימו
             if name in AFTER:
