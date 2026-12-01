@@ -19,7 +19,7 @@ from collections import defaultdict
 
 from checker import detectors
 from checker.fetch import FetchError
-from checker.pipeline import EXPERIMENTAL, analyze, analyze_url
+from checker.pipeline import AFTER, EXPERIMENTAL, analyze, analyze_url
 
 LABELS = os.path.join("tests", "labels.csv")
 VIDEOS = os.path.join("tests", "videos")
@@ -32,7 +32,8 @@ RED = "אדום"
 CHECK_NAMES = {"signature": "חתימה", "source": "מקור", "image": "תמונה",
                "audio": "קול", "content": "תוכן", "detectra": "Detectra", "smaug": "Smaug",
                "watermark": "סימן מים", "tropa": "קול Tropa", "voiceguard": "קול VoiceGuard",
-               "fingerprint": "טביעת אצבע", "motion": "תנועה", "color": "צבע"}
+               "fingerprint": "טביעת אצבע", "motion": "תנועה", "color": "צבע",
+               "brain": "המוח"}
 
 # הגלאים שמשווים ביניהם בסוף ההרצה (Sightengine וגם הגלאים המקומיים)
 DETECTOR_NAMES = ("image", "detectra", "smaug", "watermark", "tropa", "voiceguard", "fingerprint")
@@ -293,7 +294,9 @@ def main():
         print(warning + "\n")
     # הגלאים המקומיים רצים אם החבילות שלהם מותקנות (השופט לא רואה אותם, רק המדידה)
     # כל הבדיקות הניסיוניות. מה שלא מותקן מחזיר "not installed" ולא מודפס בכל שורה.
-    os.environ.setdefault("EXPERIMENTAL_CHECKS", ",".join(EXPERIMENTAL))
+    # (כולל המוח. שימו לב: הוא אומן על הסרטונים האלה עצמם, אז הציון שלו כאן אופטימי מדי.
+    # הציון ההוגן שלו מודפס ב-train_brain.py, בשיטת "השאר-אחד-בחוץ".)
+    os.environ.setdefault("EXPERIMENTAL_CHECKS", ",".join(list(EXPERIMENTAL) + list(AFTER)))
     for name in detectors.DETECTORS:
         missing = detectors.missing_packages(name)
         status = "פעיל" if not missing else "לא מותקן (חסר: " + ", ".join(missing) + ")"

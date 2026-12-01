@@ -133,7 +133,7 @@ the pauses are, and how steady the pitch is (autocorrelation pitch tracker, then
 fake_score=None, save the raw numbers, and add them to run_tests.FEATURES so they get an AUC.
 ```
 
-## משימה 12: המוח שלנו (אחרי משימה 10)
+## משימה 12: המוח שלנו (אחרי משימה 10) ✅
 
 ```
 Read AGENTS.md first. Combine the raw numbers (fingerprint, motion, voice) into one score with a
