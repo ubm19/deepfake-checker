@@ -43,7 +43,7 @@ so keep changes small, readable and well commented.
   quiet parts, digital silence, how even the pauses are, pitch jitter (autocorrelation), energy above
   4 kHz and spectral flatness. Measures only; background music confuses all of these.
 - `checker/brain.py` ("the brain", experimental): our own ridge logistic regression in numpy over all
-  the math numbers (fingerprint, motion, color), with bits per pixel and the platform (from the URL,
+  the math numbers (fingerprint, motion, color, voice noise floor and digital silence, TikTok's AI label), with bits per pixel and the platform (from the URL,
   training only) as control variables that are learned but never affect the score. It runs after the other checks (`pipeline.AFTER`, gets their
   results). Weights live in `checker/brain_weights.json`; retrain with `python train_brain.py`
   (prints leave-one-out with a 95% bootstrap interval, a permutation test, and old->new numbers for

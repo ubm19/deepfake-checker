@@ -126,6 +126,11 @@ def test_values_from_results():
     }
     values = brain.values_from_results(results)
     assert values == {"fingerprint": 0.0, "motion_jitter": 0.4, "motion_coherence": 0.99, "color_bpp": 0.02}
+    with_label = dict(results, source=CheckResult("source", 0.7, 0.6, ["תווית"],
+                                                  details={"platform_ai_flags": {"aigcLabelType": "2"}}))
+    assert brain.values_from_results(with_label)["label_platform_ai"] == 1.0
+    no_label = dict(results, source=CheckResult("source", None, 0.0, ["אין"]))
+    assert brain.values_from_results(no_label)["label_platform_ai"] == 0.0
     results["fingerprint"] = CheckResult("fingerprint", None, 0.0, ["שגיאה"], error="no metadata")
     assert "fingerprint" not in brain.values_from_results(results)
 
@@ -134,9 +139,13 @@ def _measured_results():
     details_motion = {"jitter": 0.1, "volatility": 0.3, "coherence": 0.998, "volatility_small": 1.0}
     details_color = {"flicker": 0.004, "drift": 0.1, "bright_clip": 0.0, "dark_clip": 0.01, "chroma_p95": 20.0,
                      "saturation": 0.2, "boiling": 0.5, "spectral_slope": -2.7, "bpp": 0.02}
+    details_voice = {"noise_floor": -35.0, "digital_silence": 0.02}
     return {"fingerprint": CheckResult("fingerprint", 0.6, 0.3, ["10 שניות בדיוק"]),
+            "source": CheckResult("source", 0.7, 0.6, ["טיקטוק עצמה מסמנת"],
+                                  details={"platform_ai_flags": {"aigcLabelType": "1"}}),
             "motion": CheckResult("motion", None, 0.0, ["נמדד"], details=details_motion),
-            "color": CheckResult("color", None, 0.0, ["נמדד"], details=details_color)}
+            "color": CheckResult("color", None, 0.0, ["נמדד"], details=details_color),
+            "voice": CheckResult("voice", None, 0.0, ["נמדד"], details=details_voice)}
 
 
 def write_model(tmp_path):

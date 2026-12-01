@@ -1,7 +1,8 @@
 """המוח: נוסחה אחת שלנו שמשקללת את כל המספרים של המנוע העצמאי. בלי שום מודל מוכן, רק numpy.
 
 איך זה עובד, במילים פשוטות:
-1. לכל סרטון יש רשימת מספרים: טביעת האצבע, התנועה (check_motion) והצבע והאור (check_color).
+1. לכל סרטון יש רשימת מספרים: טביעת האצבע, התנועה (check_motion), הצבע והאור (check_color),
+   הקול (check_voice) ותווית ה-AI של טיקטוק (tiktok_label).
 2. "מיישרים" כל מספר (למשל לוגריתם למספרים שיכולים להיות גם 0.001 וגם 30), ואז מנרמלים:
    מחסירים את הממוצע ומחלקים בסטיית התקן, כדי שכל המספרים יהיו באותו סדר גודל.
 3. רגרסיה לוגיסטית: לכל מספר יש משקל. מכפילים כל מספר במשקל שלו, מחברים, ומעבירים בפונקציה
@@ -45,6 +46,9 @@ FEATURES = [
     ("color_saturation", "רוויה", "plain"),
     ("color_boiling", "רתיחה באזורים שטוחים", "log"),
     ("color_spectral_slope", "שיפוע הספקטרום", "plain"),
+    ("voice_noise_floor", "רעש רקע בקול", "plain"),  # check_voice.py, בדציבלים
+    ("voice_digital_silence", "שקט דיגיטלי בקול", "sqrt"),
+    ("label_platform_ai", "תווית AI של טיקטוק", "plain"),  # 1 = טיקטוק מסמנת את הסרטון כ-AI
 ]
 # משתני בקרה: נלמדים, אבל לא משפיעים על הציון (ראו למעלה). הפלטפורמה נדרשת רק באימון:
 # בזמן חישוב ציון היא ממילא מקבלת ערך ממוצע, אז לא צריך לדעת מאיפה הסרטון הגיע.
@@ -180,8 +184,11 @@ def values_from_results(results: dict) -> dict:
     fingerprint = results.get("fingerprint")
     if fingerprint is not None and fingerprint.error is None:
         values["fingerprint"] = fingerprint.fake_score or 0.0  # רצה ולא מצאה רמז = 0
+    source = results.get("source")
+    if source is not None:  # תווית ה-AI של טיקטוק (tiktok_label.py): 1 או 0
+        values["label_platform_ai"] = 1.0 if source.details.get("platform_ai_flags") else 0.0
     for name, _label, _how in ALL:
-        if name == "fingerprint":
+        if name in ("fingerprint", "label_platform_ai") or name.startswith("platform_"):
             continue
         check, key = name.split("_", 1)  # "color_bpp" -> results["color"].details["bpp"]
         res = results.get(check)

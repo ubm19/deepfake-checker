@@ -39,8 +39,10 @@ def values_from_row(row: dict) -> dict:
         values["fingerprint"] = float(score) / 100
     elif str(row.get("fingerprint_ran", "")).strip() == "1":
         values["fingerprint"] = 0.0  # רצה ולא מצאה רמז
+    if "platform_ai_flags" in row:  # תווית ה-AI של טיקטוק: עמודה מלאה = יש תווית
+        values["label_platform_ai"] = 1.0 if (row.get("platform_ai_flags") or "").strip() else 0.0
     for name, _label, _how in brain.ALL:
-        if name == "fingerprint" or name.startswith("platform_"):
+        if name in ("fingerprint", "label_platform_ai") or name.startswith("platform_"):
             continue
         raw = (row.get(name) or "").strip()
         if raw:
@@ -116,7 +118,11 @@ GROUPS = {
     "טביעת אצבע": ["fingerprint"],
     "תנועה": [n for n, _l, _h in brain.FEATURES if n.startswith("motion_")],
     "צבע ואור": [n for n, _l, _h in brain.FEATURES if n.startswith("color_")],
-    "תנועה + צבע (בלי טביעת אצבע)": [n for n, _l, _h in brain.FEATURES if n != "fingerprint"],
+    "קול": [n for n, _l, _h in brain.FEATURES if n.startswith("voice_")],
+    "תווית טיקטוק": ["label_platform_ai"],
+    "טביעת אצבע + תווית": ["fingerprint", "label_platform_ai"],
+    "המנוע המתמטי (תנועה + צבע + קול)": [n for n, _l, _h in brain.FEATURES
+                                          if n.split("_")[0] in ("motion", "color", "voice")],
     "הכול": [n for n, _l, _h in brain.FEATURES],
 }
 

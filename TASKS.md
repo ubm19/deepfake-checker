@@ -125,6 +125,14 @@ was on 8 of 13 TikTok fakes and on no real video. Confirm with the benchmark tha
 at 0 red.
 ```
 
+## משימה 18: המוח, גרסה 3: קול ותווית טיקטוק ✅
+
+```
+Read AGENTS.md first. Add to brain.FEATURES the voice noise floor, digital silence and TikTok's AI
+label (1/0), rebuild tests/brain_data.csv from the latest benchmark, retrain, and report leave-one-out,
+the permutation test and old->new numbers for every group. The brain stays experimental.
+```
+
 ## משימה 10: עוד סרטונים לבדיקה ⏸️
 
 ```
