@@ -21,9 +21,9 @@ pinned: false
 | 1 | חתימה דיגיטלית (C2PA) | `checker/check_signature.py` | פעיל |
 | 2 | מקור והקשר (תמונות מפתח לחיפוש הפוך) | `checker/check_source.py` | חצי ידני |
 | 3 | גלאי AI לתמונה (Sightengine) | `checker/check_image.py` | פעיל עם מפתח |
-| 3ב | המוח: נוסחה שלנו על המנוע המתמטי (תנועה, צבע, קול, טביעת אצבע, תווית טיקטוק), בלי מודל | `checker/brain.py` | פעיל: רק צהוב, אף פעם לא אדום |
+| 3ב | המוח: נוסחה שלנו על המנוע המתמטי (תנועה, צבע, קול, טביעת אצבע, תווית טיקטוק), בלי מודל | `checker/brain.py` | פעיל: לבד רק צהוב. אדום רק יחד עם סימן מים |
 | 3ג | גלאי AI מקומי (Smaug) | `checker/check_local.py` | ניסיוני (נמדד). המוח החליף אותו בדצמבר 2026 |
-| 1ב | סימן מים גלוי של כלי AI (Sora, Veo, Kling...) | `checker/check_watermark.py` | פעיל: לבד צהוב, עם Sightengine שחושד אדום |
+| 1ב | סימן מים גלוי של כלי AI (Sora, Veo, Kling...) | `checker/check_watermark.py` | פעיל: לבד צהוב, עם עוד גלאי שחושד (המוח או Sightengine) אדום |
 | 2ב | טביעת אצבע של הקובץ (אורך קבוע של כלי AI, בלי מודל) | `checker/check_fingerprint.py` | פעיל: רק צהוב, אף פעם לא אדום |
 | 4ב | גלאי קול AI מקומיים (Tropa, VoiceGuard) | `checker/audio_detectors/` | ניסיוני (נמדד) |
 | 4 | קול משובט | `checker/check_audio.py` | עוד לא (משימה 1) |

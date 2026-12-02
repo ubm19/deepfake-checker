@@ -35,10 +35,10 @@ so keep changes small, readable and well commented.
 - Experimental checks (`pipeline.EXPERIMENTAL`) run only when `EXPERIMENTAL_CHECKS` asks for them
   (`run_tests.py` does). Their results are measured, but the judge never sees them until they are
   calibrated with numbers (rule 3). Today: `watermark` is regular: alone it gives yellow, and red
-  only together with Sightengine (`judge.WATERMARK`); `fingerprint` is regular and can only make a
+  only together with another detector, the brain or Sightengine (`judge.WATERMARK`); `fingerprint` is regular and can only make a
   video yellow (`judge.FINGERPRINT`), never red; `motion`, `color` and `voice` are regular but give no
-  score themselves (the brain needs their numbers); the brain (`pipeline.AFTER`) is regular and can
-  only make a video yellow (`judge.BRAIN` = 0.8), never red. `smaug` (moved out of the judge in
+  score themselves (the brain needs their numbers); the brain (`pipeline.AFTER`) is regular: alone
+  it can only make a video yellow (`judge.BRAIN` = 0.8), red only next to a visible watermark. `smaug` (moved out of the judge in
   December 2026: the brain caught more fakes in the clean rounds 5-6, 11 of 18 vs 6 of 18, without a
   900 MB model), `detectra`, `tropa`, `voiceguard` and `noise` are experimental.
 - `check_fingerprint.py` (regular, no model): hints from the file itself (ffprobe): an exact

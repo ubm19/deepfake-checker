@@ -16,7 +16,8 @@ SCAM = 0.6  # ציון תוכן שממנו מדליקים צהוב
 LOW = 0.2  # מתחת לזה: אין סימנים
 
 # המוח (checker/brain.py, נוסחה שלנו בלי מודל): מעל הסף הזה הסרטון לפחות צהוב "חשוד".
-# הוא אף פעם לא מדליק אדום, גם לא יחד עם סימן מים. הוא החליף את Smaug (מודל של 900MB), כי
+# לבד הוא אף פעם לא מדליק אדום (רק יחד עם סימן מים, ראו WATERMARK). הוא החליף את Smaug
+# (מודל של 900MB), כי
 # בסבבים 5 ו-6, כשכל סבב נבדק במוח שננעל לפניו, הוא תפס יותר זיופים:
 #   המוח מעל 80%: 11 מתוך 18 זיופים, ו-1 מתוך 25 אמיתיים.
 #   Smaug מעל 90%: 6 מתוך 18 זיופים, ו-0 מתוך 25 אמיתיים.
@@ -26,8 +27,9 @@ BRAIN = 0.8
 
 # סימן מים גלוי של כלי AI (check_watermark, נותן 0.95 כשהוא מוצא). נמדד על 59 סרטונים:
 # נמצא ב-7 מתוך 26 זיופים, ו-0 מתוך 33 סרטונים אמיתיים. לבד: לפחות צהוב "חשוד".
-# יחד עם Sightengine שחושד (מעל MEDIUM): אדום. (עד דצמבר 2026 גם Smaug נספר כאן. המוח לא נספר:
-# הוא כבר כולל את טביעת האצבע, ואדום צריך שני סימנים שונים באמת.)
+# יחד עם עוד גלאי שחושד (המוח מעל BRAIN, או Sightengine מעל MEDIUM): אדום. סימן המים הוא קריאת
+# טקסט בתמונה, והמוח לא משתמש בו, אז אלה שני סימנים שונים. (עד דצמבר 2026 Smaug היה כאן במקום
+# המוח.) בכל 7 הסבבים סימן מים נמצא ב-7 זיופים ובאף סרטון אמיתי.
 # ככה אדום תמיד דורש שני סימנים שונים. במדידה: 4 זיופים, 0 סרטונים אמיתיים.
 WATERMARK = 0.9
 
@@ -139,7 +141,7 @@ def decide(results: dict) -> Verdict:
     ai_label = src is not None and src >= SCAM
     brain_suspects = brn is not None and brn >= BRAIN  # רק צהוב, לא אדום (ראו BRAIN למעלה)
     watermark = wm is not None and wm >= WATERMARK
-    detector_suspects = img is not None and img >= MEDIUM
+    detector_suspects = brain_suspects or (img is not None and img >= MEDIUM)
     file_hint = fp is not None and fp >= FINGERPRINT  # לבד רק צהוב (ראו FINGERPRINT למעלה)
     platform_label = bool(source and source.details.get("platform_ai_flags"))  # תווית של טיקטוק
 

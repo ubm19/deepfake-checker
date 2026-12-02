@@ -270,7 +270,7 @@ green says "found nothing" is not proof of real; the report footer says detector
 ```
 Read AGENTS.md first. Move Smaug out of the judge (keep it as an experimental check, still measured).
 Run motion, color and voice as regular checks (no score of their own) and the brain as a regular
-summary check that the judge sees. The brain can only make a video yellow (judge.BRAIN = 0.8),
-never red, and is not counted as the "other detector" next to a watermark. Measure colors and speed
-on all test videos before merging.
+summary check that the judge sees. Alone the brain can only make a video yellow (judge.BRAIN = 0.8);
+it takes Smaug's place as the "other detector" next to a visible watermark (red). Measure colors and
+speed on all test videos before merging.
 ```

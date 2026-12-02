@@ -174,12 +174,12 @@ def test_watermark_with_another_detector_is_red():
     verdict = decide(with_watermark(image=0.6))
     assert verdict.color == RED and "סימן מים" in verdict.headline
     assert any("Sora" in reason for reason in verdict.reasons)
+    assert decide(with_watermark(brain=0.9)).color == RED  # המוח הוא סימן שני ושונה (לא קורא טקסט)
 
 
 def test_red_always_needs_two_different_signals():
     assert decide(with_brain(0.99)).color == YELLOW  # המוח לבד
-    # המוח לא נספר כ"גלאי נוסף" לסימן המים: הוא כבר כולל את טביעת האצבע של אותו קובץ
-    assert decide(with_watermark(brain=0.99)).color == YELLOW
+    assert decide(with_brain(0.99, image=0.6)).color == YELLOW  # המוח + Sightengine בינוני: עדיין צהוב
     assert decide(with_watermark(brain=0.5, image=0.3)).color == YELLOW  # סימן מים + גלאים שלא חושדים
 
 
