@@ -41,8 +41,8 @@ so keep changes small, readable and well commented.
   generator length (4, 5, 6, 8, 10, 12, 15 s), 24 fps, an AI tool name in the tags. No hint = None.
   Validated on new videos before it reached the judge (9 of 20 fakes, 0 of 26 real); on test set 3
   it also flagged 3 of 18 real videos (news clips trimmed to 8 or 10 s), so it stays yellow-only.
-  Test set 4: 12 of 15 fakes, 0 of 17 real. The red rule (TikTok label + length) over all four test
-  sets: 16 of 78 fakes red, 0 of 94 real videos red.
+  Test set 4: 12 of 15 fakes, 0 of 17 real; round 5: 3 of 8 fakes, 0 of 12 real. The red rule (TikTok
+  label + length) over all five test rounds: 18 of 86 fakes red, 0 of 106 real videos red.
 - `check_motion.py` (experimental, "the math engine", numpy only): camera jitter (FFT phase
   correlation), volatility of frame-to-frame change, max similarity of adjacent frames. For now it only
   measures (fake_score=None); `run_tests.py` prints an AUC per number ("המנוע המתמטי").
@@ -68,7 +68,9 @@ so keep changes small, readable and well commented.
   number to `brain.FEATURES`, retrain, or `test_saved_weights_match_the_features` fails.
   "The small brain" (`brain.STABLE`: fingerprint, TikTok label, digital silence; weights in
   `checker/brain_weights_small.json`, AFTER check `brain_small`) is a rival fixed before test round 5:
-  round 5 decides whether the small or the full brain predicts new videos better.
+  round 5 decides whether the small or the full brain predicts new videos better. Round 5 (20 videos)
+  did not decide: full AUC 0.84, small 0.77 (intervals overlap); the small one never gave a real video
+  50% or more, the full one gave 4 of 12. Both stay experimental.
 - `check_watermark.py`: OCR with rapidocr for visible AI-tool watermarks such as "Sora", "Veo", "KlingAI"
   (nothing found = no information). Experimental: `checker/audio_detectors/` (local AI-voice
   detectors, same interface as `checker/detectors/` but `score(audio) -> float`), run through
@@ -89,7 +91,7 @@ that saves its raw numbers, gets measured with `run_tests.py`, and only then get
 A number counts only if it holds in **every** test round: `tests/labels.csv` has a `round` column
 (the collection round, 1, 2, 3, ...; new videos get the next number, at the end of the file), and
 `run_tests.py` prints the AUC of every math number per round and marks the ones that hold with ✓.
-As of round 4 only one does: digital silence in the voice (0.63, 0.56, 0.63, 0.78).
+As of round 5 only one does: digital silence in the voice (0.63, 0.56, 0.63, 0.78, 0.56).
 The existing models and Sightengine stay until our own checks beat them on the numbers.
 
 ## Hard rules
