@@ -32,7 +32,7 @@ def to_markdown(verdict: Verdict, results: dict = None) -> str:
         lines.append("**מה לעשות עכשיו:**")
         lines += [f"- {a}" for a in verdict.actions]
         lines.append("")
-    lines.append("_זו הערכה אוטומטית ולא פסק דין. הסרטון נמחק מהשרת בסוף הבדיקה._")
+    lines.append("_זו הערכה אוטומטית ולא פסק דין, וגם גלאים טועים. הסרטון נמחק מהשרת בסוף הבדיקה._")
 
     if results:
         missing = [CHECK_NAMES.get(r.name, r.name) for r in results.values() if r.error]

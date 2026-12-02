@@ -255,3 +255,12 @@ Read AGENTS.md first. In checker/check_fingerprint.py, measure the aspect ratio 
 Save it in details and as a run_tests.py feature, but do not make it a hint yet: it was found after
 looking at the data, so the next test rounds decide.
 ```
+
+## משימה 25: ניסוח זהיר: "גם גלאים טועים" ו"דיבידנד השקרן" ✅
+
+```
+Read AGENTS.md first. Without changing any color, make the actions honest about uncertainty:
+a suspicious yellow says detectors (ours too) can be wrong; a "no evidence" yellow says that
+calling a video "AI" is also a claim that needs proof (real videos get dismissed by mistake);
+green says "found nothing" is not proof of real; the report footer says detectors err.
+```

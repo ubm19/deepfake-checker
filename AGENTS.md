@@ -17,7 +17,9 @@ so keep changes small, readable and well commented.
   fps, bitrate, re-encoded or not, a WhatsApp-like guess) into `details["file_meta"]`, with at most one
   Hebrew reason added last, so the first reason (the one the judge shows) never changes. It never gives
   a score: metadata is easy to fake.
-- `checker/judge.py` `decide(results) -> Verdict` maps scores to a color.
+- `checker/judge.py` `decide(results) -> Verdict` maps scores to a color. The actions say plainly that
+  detectors err both ways; a "no evidence" yellow ends with `NO_EVIDENCE_ACTION` (the "liar's dividend":
+  calling a real video "AI" is also a claim that needs proof).
 - `checker/report.py` renders the Hebrew report. `checker/pipeline.py` runs everything.
   Light checks run in parallel; the CPU-heavy ones (`pipeline.HEAVY`: local models, Whisper, OCR) run
   one at a time behind a lock, because together they only slow each other down (task 6: median 36.5 ->
