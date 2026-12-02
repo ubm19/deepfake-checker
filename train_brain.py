@@ -15,7 +15,8 @@
 4. אם יש עמודה set: "קדימה בזמן". לכל סבב (SET_ORDER) מאמנים על הסבבים שלפניו ובודקים עליו,
    גם לכל קבוצת מספרים לבד (טביעת אצבע / תנועה / צבע / קול), כדי לראות מי באמת תורם.
 5. המשקלים. בסוף הוא שומר אותם ב-checker/brain_weights.json (אלא אם ביקשו --dry),
-   וגם את המשקלים של "המוח הקטן" (רק brain.STABLE) ב-checker/brain_weights_small.json.
+   וגם את המשקלים של "המוח הקטן" (רק brain.STABLE) ב-checker/brain_weights_small.json,
+   ואת הממוצעים של "מדד הניקיון" (brain.CLEAN_SIGNS, בלי לימוד) ב-checker/brain_weights_clean.json.
 """
 import csv
 import json
@@ -31,7 +32,7 @@ FAKE = "מזויף"
 BOOTSTRAP = 2000  # כמה פעמים דוגמים מחדש בשביל טווח הביטחון
 PERMUTATIONS = 100  # כמה פעמים מערבבים במבחן הערבוב
 # סבבי הבדיקה (עמודה set ב-tests/brain_data.csv), לפי הסדר שבו נאספו. סבב חדש מוסיפים בסוף.
-SET_ORDER = ("discovery", "validation", "set3", "set4")
+SET_ORDER = ("discovery", "validation", "set3", "set4", "set5")
 
 
 def values_from_row(row: dict) -> dict:
@@ -165,6 +166,10 @@ def main(argv: list) -> None:
         for title, names in GROUPS.items():
             model = brain.train([rows[i] for i in old], [labels[i] for i in old], names=names)
             print("   " + report(title, brain.predict(model, [rows[i] for i in new]), new_labels))
+        # מדד הניקיון לא לומד מהתשובות. אבל את הכיוונים שלו בחרנו אחרי שראינו את סבבים 1 עד 5,
+        # ולכן רק על סבב 6 והלאה המספר הזה הוגן
+        clean = brain.fit_clean([rows[i] for i in old])
+        print("   " + report("מדד הניקיון (בלי לימוד)", brain.predict_clean(clean, [rows[i] for i in new]), new_labels))
 
     model = brain.train(rows, labels)
     print("\nהמשקלים (חיובי = דוחף לכיוון מזויף, שלילי = לכיוון אמיתי):")
@@ -182,7 +187,9 @@ def main(argv: list) -> None:
         print("\n--dry: לא שומרים משקלים.")
         return
     stamp = {"trained_on": len(rows), "fakes": sum(labels), "date": date.today().isoformat()}
-    for path, m in ((brain.WEIGHTS_PATH, model), (brain.SMALL_WEIGHTS_PATH, small)):
+    clean = brain.fit_clean(rows)
+    for path, m in ((brain.WEIGHTS_PATH, model), (brain.SMALL_WEIGHTS_PATH, small),
+                    (brain.CLEAN_WEIGHTS_PATH, clean)):
         m.update(stamp)
         with open(path, "w", encoding="utf-8") as fh:
             json.dump(m, fh, ensure_ascii=False, indent=1)

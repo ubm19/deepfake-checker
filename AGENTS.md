@@ -71,6 +71,12 @@ so keep changes small, readable and well commented.
   round 5 decides whether the small or the full brain predicts new videos better. Round 5 (20 videos)
   did not decide: full AUC 0.84, small 0.77 (intervals overlap); the small one never gave a real video
   50% or more, the full one gave 4 of 12. Both stay experimental.
+  "The cleanliness index" (`brain.CLEAN_SIGNS`, AFTER check `brain_clean`, `checker/brain_weights_clean.json`)
+  is a third rival, fixed before round 6: no learning from labels at all, just the average of six
+  standardized numbers that were on the same side in all five rounds (AI looks "too clean": less
+  flicker, burnt light and boiling, a steeper spectrum, more digital silence and frame similarity),
+  each with a fixed direction (equal weights, Dawes' "improper linear model"). All three brains were
+  retrained on rounds 1-5 and must not be retrained before round 6 is measured.
 - `check_watermark.py`: OCR with rapidocr for visible AI-tool watermarks such as "Sora", "Veo", "KlingAI"
   (nothing found = no information). Experimental: `checker/audio_detectors/` (local AI-voice
   detectors, same interface as `checker/detectors/` but `score(audio) -> float`), run through

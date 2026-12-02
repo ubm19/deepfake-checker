@@ -37,6 +37,19 @@ WEIGHTS_PATH = os.path.join(os.path.dirname(__file__), "brain_weights.json")
 SMALL_WEIGHTS_PATH = os.path.join(os.path.dirname(__file__), "brain_weights_small.json")
 STABLE = ("fingerprint", "label_platform_ai", "voice_digital_silence")
 
+# "מדד הניקיון": מתחרה שלישי, שנקבע מראש לפני סבב 6. הוא בכלל לא לומד מהתשובות הנכונות.
+# בחמשת הסבבים הראשונים, המספרים האלה היו תמיד באותו צד (אבל כל אחד לבד חלש מדי):
+# בזיופים פחות הבהוב, פחות אור שרוף, פחות "רתיחה", ספקטרום תלול יותר (תמונה חלקה), יותר שקט
+# דיגיטלי ויותר דמיון בין פריימים. כלומר: סרטוני AI "נקיים מדי". המדד הוא ממוצע פשוט שלהם,
+# כל אחד בכיוון שקבענו כאן מראש (+1 = גבוה יותר בזיופים), אחרי נרמול לממוצע 0 וסטיית תקן 1.
+# משקלים שווים בכוונה ("מודל ליניארי לא אופטימלי" של Dawes): עם מעט נתונים, הם יציבים יותר
+# ממשקלים שלומדים, כי אין להם מה "ללמוד בטעות".
+CLEAN_WEIGHTS_PATH = os.path.join(os.path.dirname(__file__), "brain_weights_clean.json")
+CLEAN_SIGNS = {
+    "color_flicker": -1, "color_bright_clip": -1, "color_boiling": -1, "color_spectral_slope": -1,
+    "voice_digital_silence": +1, "motion_coherence": +1,
+}
+
 # (שם המספר, שם בעברית, איך מיישרים אותו). השמות כמו בעמודות של results.csv (run_tests.py).
 FEATURES = [
     ("fingerprint", "טביעת אצבע של הקובץ", "plain"),
@@ -235,6 +248,45 @@ def check(results: dict, path: str = WEIGHTS_PATH) -> CheckResult:
     return CheckResult("brain", score, 0.3, [reason],
                        details={"top": [(label, round(v, 3)) for label, v in parts[:3]],
                                 "measured": measured})
+
+
+def fit_clean(rows: list) -> dict:
+    """מדד הניקיון: רק הממוצע וסטיית התקן של כל מספר (בלי התשובות הנכונות, בלי לימוד משקלים)."""
+    names = list(CLEAN_SIGNS)
+    _Z, mean, std = standardize(matrix(rows, names))
+    return {"kind": "clean_index", "features": names, "signs": [CLEAN_SIGNS[n] for n in names],
+            "mean": mean.tolist(), "std": std.tolist()}
+
+
+def predict_clean(model: dict, rows: list) -> np.ndarray:
+    """ציון בין 0 ל-1: הממוצע של המספרים המנורמלים (כל אחד בכיוון שלו), דרך פונקציה לוגיסטית.
+
+    מספר שחסר נחשב "ממוצע" (0), ולכן לא דוחף לאף כיוון.
+    """
+    Z, _m, _s = standardize(matrix(rows, model["features"]), np.array(model["mean"]), np.array(model["std"]))
+    index = (Z * np.array(model["signs"], dtype=float)).mean(axis=1)
+    return 1.0 / (1.0 + np.exp(-2.0 * index))
+
+
+def check_clean(results: dict) -> CheckResult:
+    """מדד הניקיון כבדיקה מסכמת. ניסיוני, רק בשביל ההשוואה בין המוחות."""
+    if np is None:
+        return CheckResult("brain_clean", None, 0.0, ["מדד הניקיון לא מותקן כאן."], error="not installed: numpy")
+    try:
+        model = load(CLEAN_WEIGHTS_PATH)
+        if model is None:
+            return CheckResult("brain_clean", None, 0.0, ["מדד הניקיון עוד לא חושב."], error="no weights")
+        values = values_from_results(results)
+        measured = sum(name in values for name in model["features"])
+        if measured < len(model["features"]) // 2:
+            return CheckResult("brain_clean", None, 0.0, ["אין מספיק מדידות למדד הניקיון."],
+                               error=f"only {measured} of {len(model['features'])} measurements")
+        score = float(predict_clean(model, [values])[0])
+    except Exception as exc:  # חוק 1: בדיקה אף פעם לא זורקת שגיאה החוצה
+        return CheckResult("brain_clean", None, 0.0, ["מדד הניקיון לא הצליח לחשב הפעם."],
+                           error=f"{type(exc).__name__}: {exc}"[:300])
+    reason = f"מדד הניקיון (ממוצע פשוט של סימנים ל\"נקי מדי\") נותן {round(score * 100)}%."
+    return CheckResult("brain_clean", score, 0.2, [reason], details={"measured": measured})
 
 
 def check_small(results: dict) -> CheckResult:

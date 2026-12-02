@@ -18,6 +18,7 @@ CHECK_NAMES = {
     "noise": "רעש המצלמה (מתמטי)",
     "brain": "המוח",
     "brain_small": "המוח הקטן",
+    "brain_clean": "מדד הניקיון",
 }
 
 

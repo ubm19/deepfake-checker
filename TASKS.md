@@ -228,3 +228,12 @@ and digital silence in the voice), as an experimental AFTER check (brain_small).
 before test round 5 is collected; round 5 decides which one predicts new videos better.
 Do not retrain again before round 5 has been measured.
 ```
+
+## משימה 22: "מדד הניקיון", ושלושה מוחות נעולים לפני סבב 6 ✅
+
+```
+Read AGENTS.md first. Add the checked videos of test round 5 to tests/brain_data.csv (set=set5) and
+retrain. Add a third rival, the "cleanliness index": the plain average of the standardized numbers
+that were on the same side in all five rounds, each with a direction fixed in advance (no learning
+from labels). Freeze all three (full, small, clean) before test round 6 is collected.
+```

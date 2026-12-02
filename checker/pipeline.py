@@ -44,6 +44,7 @@ EXPERIMENTAL = {
 AFTER = {
     "brain": brain.check,  # המוח: נוסחה שלנו שמשקללת את כל המספרים (checker/brain.py)
     "brain_small": brain.check_small,  # המוח הקטן: רק המספרים היציבים. מתחרה למוח הגדול בסבב 5
+    "brain_clean": brain.check_clean,  # מדד הניקיון: ממוצע פשוט, בלי לימוד. מתחרה שלישי בסבב 6
 }
 
 
