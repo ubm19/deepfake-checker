@@ -282,3 +282,11 @@ Read AGENTS.md first. Since the app no longer runs Smaug, remove requirements-sm
 requirements.txt (add numpy explicitly), and install it only in the benchmark workflow and the
 Colab notebook, so Smaug is still measured. Add a test that keeps torch out of the app's install.
 ```
+
+## משימה 28: טביעת אצבע: 24 פריימים בדיוק, לא 23.976 ✅
+
+```
+Read AGENTS.md first. The fps24 hint should match exactly 24 fps (what AI generators output), not
+23.976 (24000/1001, the TV and film rate, also used by real broadcast clips). Measure the trade-off
+on the saved benchmark results and report it.
+```
