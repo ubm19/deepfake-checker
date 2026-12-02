@@ -66,6 +66,9 @@ so keep changes small, readable and well commented.
   each group of numbers: every test set is scored by a model trained only on the sets before it).
   Training data: `tests/brain_data.csv` (column `set`, order in `train_brain.SET_ORDER`). If you add a
   number to `brain.FEATURES`, retrain, or `test_saved_weights_match_the_features` fails.
+  "The small brain" (`brain.STABLE`: fingerprint, TikTok label, digital silence; weights in
+  `checker/brain_weights_small.json`, AFTER check `brain_small`) is a rival fixed before test round 5:
+  round 5 decides whether the small or the full brain predicts new videos better.
 - `check_watermark.py`: OCR with rapidocr for visible AI-tool watermarks such as "Sora", "Veo", "KlingAI"
   (nothing found = no information). Experimental: `checker/audio_detectors/` (local AI-voice
   detectors, same interface as `checker/detectors/` but `score(audio) -> float`), run through

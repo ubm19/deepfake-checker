@@ -31,6 +31,12 @@ from .types import CheckResult
 
 WEIGHTS_PATH = os.path.join(os.path.dirname(__file__), "brain_weights.json")
 
+# "המוח הקטן": מתחרה שנקבע מראש, לפני סבב 5. רק המספרים שהחזיקו בכל ארבעת הסבבים הראשונים
+# (או שהם כבר חלק מכלל שנבדק): טביעת האצבע, תווית ה-AI של טיקטוק, והשקט הדיגיטלי בקול.
+# אותם משתני בקרה כמו במוח הגדול. סבב 5 יגיד מי מנבא טוב יותר סרטונים חדשים: הגדול או הקטן.
+SMALL_WEIGHTS_PATH = os.path.join(os.path.dirname(__file__), "brain_weights_small.json")
+STABLE = ("fingerprint", "label_platform_ai", "voice_digital_silence")
+
 # (שם המספר, שם בעברית, איך מיישרים אותו). השמות כמו בעמודות של results.csv (run_tests.py).
 FEATURES = [
     ("fingerprint", "טביעת אצבע של הקובץ", "plain"),
@@ -229,3 +235,10 @@ def check(results: dict, path: str = WEIGHTS_PATH) -> CheckResult:
     return CheckResult("brain", score, 0.3, [reason],
                        details={"top": [(label, round(v, 3)) for label, v in parts[:3]],
                                 "measured": measured})
+
+
+def check_small(results: dict) -> CheckResult:
+    """המוח הקטן (STABLE): אותה בדיקה, עם המשקלים של המוח הקטן. ניסיוני, רק בשביל ההשוואה."""
+    result = check(results, SMALL_WEIGHTS_PATH)
+    result.name = "brain_small"
+    return result

@@ -218,3 +218,13 @@ per language), and a runner that deletes each video right after taking frames an
 ידנית (אורי): כשיש קרדיטים ל-API, להריץ בקולאב לפי eval_ai/README.md: קודם --limit 5, אחר כך הכול.
 או בחינם: --export-frames ל-30 סרטונים, ולהעתיק תשובות ידנית מאפליקציות צ'אט.
 ```
+
+## משימה 21: המוח, גרסה 5, ו"המוח הקטן" (לפני סבב 5) ✅
+
+```
+Read AGENTS.md first. Add the checked videos of test set 4 to tests/brain_data.csv (set=set4) and
+retrain. Also train and save "the small brain": only brain.STABLE (the fingerprint, TikTok's AI label
+and digital silence in the voice), as an experimental AFTER check (brain_small). Both are frozen
+before test round 5 is collected; round 5 decides which one predicts new videos better.
+Do not retrain again before round 5 has been measured.
+```

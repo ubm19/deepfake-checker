@@ -43,6 +43,7 @@ EXPERIMENTAL = {
 # גם הן ניסיוניות: רצות רק כשמבקשים אותן ב-EXPERIMENTAL_CHECKS, והשופט לא רואה אותן.
 AFTER = {
     "brain": brain.check,  # המוח: נוסחה שלנו שמשקללת את כל המספרים (checker/brain.py)
+    "brain_small": brain.check_small,  # המוח הקטן: רק המספרים היציבים. מתחרה למוח הגדול בסבב 5
 }
 
 

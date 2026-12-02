@@ -184,6 +184,30 @@ def test_saved_weights_match_the_features():
     assert len(model["weights"]) == len(brain.ALL)
 
 
+def test_saved_small_brain_uses_only_the_stable_numbers():
+    model = brain.load(brain.SMALL_WEIGHTS_PATH)
+    assert model is not None, "חסר checker/brain_weights_small.json: הריצו python train_brain.py"
+    assert model["features"] == list(brain.STABLE) + brain.CONTROL_NAMES
+    assert set(brain.STABLE) <= {name for name, _l, _h in brain.FEATURES}
+
+
+def test_small_brain_check_has_its_own_name(tmp_path, monkeypatch):
+    rows, labels = synthetic(40)
+    model = brain.train(rows, labels, names=list(brain.STABLE))
+    path = tmp_path / "small.json"
+    path.write_text(json.dumps(model), encoding="utf-8")
+    monkeypatch.setattr(brain, "SMALL_WEIGHTS_PATH", str(path))
+    results = {"motion": CheckResult("motion", None, details={k.split("_", 1)[1]: rows[1][k] for k in rows[1]
+                                                               if k.startswith("motion_")}),
+               "color": CheckResult("color", None, details={k.split("_", 1)[1]: rows[1][k] for k in rows[1]
+                                                             if k.startswith("color_")})}
+    res = brain.check_small(results)
+    assert res.name == "brain_small" and res.error is None and 0 <= res.fake_score <= 1
+    monkeypatch.setattr(brain, "SMALL_WEIGHTS_PATH", str(tmp_path / "missing.json"))
+    missing = brain.check_small(results)
+    assert missing.name == "brain_small" and missing.fake_score is None and missing.error == "no weights"
+
+
 def test_train_brain_reads_results_csv_and_reports(tmp_path, capsys, monkeypatch):
     rows, labels = synthetic(40)
     path = tmp_path / "results.csv"
@@ -204,7 +228,9 @@ def test_train_brain_reads_results_csv_and_reports(tmp_path, capsys, monkeypatch
     assert loaded[1]["fingerprint"] == 0.6 and loaded[0]["fingerprint"] == 0.0
 
     out_path = tmp_path / "weights.json"
+    small_path = tmp_path / "weights_small.json"
     monkeypatch.setattr(brain, "WEIGHTS_PATH", str(out_path))
+    monkeypatch.setattr(brain, "SMALL_WEIGHTS_PATH", str(small_path))  # לא לדרוס את הקבצים האמיתיים
     train_brain.main(["--permutations", "0", str(path)])
     out = capsys.readouterr().out
     assert "השאר-אחד-בחוץ" in out and "95%" in out
@@ -214,6 +240,9 @@ def test_train_brain_reads_results_csv_and_reports(tmp_path, capsys, monkeypatch
     assert "תנועה + צבע" in out  # בדיקה לכל קבוצת מספרים
     saved = json.loads(out_path.read_text(encoding="utf-8"))
     assert saved["trained_on"] == 40 and saved["fakes"] == 20
+    small = json.loads(small_path.read_text(encoding="utf-8"))
+    assert small["features"] == list(brain.STABLE) + brain.CONTROL_NAMES and small["trained_on"] == 40
+    assert "יציבים (המוח הקטן)" in out and "המוח הקטן (רק המספרים היציבים)" in out
 
     train_brain.main(["--dry", "--permutations", "0", str(path)])
     assert "לא שומרים" in capsys.readouterr().out
