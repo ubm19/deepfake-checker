@@ -274,3 +274,11 @@ summary check that the judge sees. Alone the brain can only make a video yellow 
 it takes Smaug's place as the "other detector" next to a visible watermark (red). Measure colors and
 speed on all test videos before merging.
 ```
+
+## משימה 27: האפליקציה בלי torch ✅
+
+```
+Read AGENTS.md first. Since the app no longer runs Smaug, remove requirements-smaug.txt from
+requirements.txt (add numpy explicitly), and install it only in the benchmark workflow and the
+Colab notebook, so Smaug is still measured. Add a test that keeps torch out of the app's install.
+```
