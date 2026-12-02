@@ -43,6 +43,15 @@ TOOL_NAMES = {
     "Midjourney": r"\bmidjourney\b",
 }
 
+# יחס צד של "רשת" של מחולל AI (נמדד בלבד, עוד לא רמז שמשפיע על הציון):
+# מחוללי וידאו עובדים על רשת של ריבועים (למשל 64x64 פיקסלים), ולכן לפעמים יוצא להם 704x1280
+# במקום 720x1280 של טלפון. 1280/704 = 20:11, בערך 1.818, ולא 16:9 (1.778) כמו במצלמות.
+# הרשתות שומרות על היחס גם כשהן מקטינות (למשל 320x582), אז מודדים יחס ולא גודל.
+# בסבבים 1 עד 7: 17 מתוך 99 זיופים, ו-2 מתוך 120 אמיתיים (שניהם 352x640 מ-X).
+# בחרנו את זה אחרי שראינו את הנתונים, אז רק סבבים חדשים יגידו אם זה מחזיק.
+GRID_ASPECT = 20 / 11
+GRID_TOLERANCE = 0.006
+
 LENGTH_SCORE = 0.6  # רמז חלש אחד
 TWO_HINTS_SCORE = 0.75  # שני רמזים חלשים יחד
 TOOL_TAG_SCORE = 0.9  # שם של כלי AI בתוך הקובץ: רמז חזק
@@ -66,6 +75,20 @@ def parse_fps(text):
     except (ValueError, ZeroDivisionError):
         return None
     return round(fps, 3) if fps > 0 else None
+
+
+def aspect_ratio(width, height):
+    """הצלע הארוכה חלקי הקצרה (תמיד 1 או יותר), או None אם חסר מידע."""
+    width, height = _number(width), _number(height)
+    if not width or not height:
+        return None
+    return max(width, height) / min(width, height)
+
+
+def is_generator_grid(width, height) -> bool:
+    """האם יחס הצד קרוב ל-20:11 (כמו 704x1280), ולא ל-16:9 של מצלמות."""
+    ratio = aspect_ratio(width, height)
+    return ratio is not None and abs(ratio - GRID_ASPECT) <= GRID_TOLERANCE
 
 
 def file_facts(metadata: dict) -> dict:
@@ -92,6 +115,9 @@ def file_facts(metadata: dict) -> dict:
         "width": video.get("width"),
         "height": video.get("height"),
         "codec": video.get("codec_name"),
+        "aspect": round(aspect_ratio(video.get("width"), video.get("height")) or 0, 4) or None,
+        # 1 = יחס צד של מחולל (20:11). נמדד בלבד, לא נכנס ל-find_hints ולא משנה את הציון
+        "grid_aspect": 1.0 if is_generator_grid(video.get("width"), video.get("height")) else 0.0,
         "has_audio": audio is not None,
         "audio_rate": (audio or {}).get("sample_rate"),
         "tags": tags,
