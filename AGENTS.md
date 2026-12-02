@@ -79,7 +79,10 @@ so keep changes small, readable and well commented.
   retrained on rounds 1-5 and must not be retrained before round 6 is measured. Round 6 (23 videos):
   full brain AUC 0.97, small 0.80, cleanliness index 0.58 (failed). Over both clean rounds (5 and 6,
   each scored by brains frozen before it): full 0.90, small 0.79. So the full brain wins; the
-  cleanliness index did not hold.
+  cleanliness index did not hold. All three were then retrained on rounds 1-6 (214 videos) and are
+  frozen for round 7. `train_brain.py` also breaks the leave-one-out scores down by the kind of real
+  video: the brain is weakest exactly on real videos that people wrongly called AI (AUC 0.71, 2 of 10
+  scored 70% or more), the case that matters most.
 - `check_watermark.py`: OCR with rapidocr for visible AI-tool watermarks such as "Sora", "Veo", "KlingAI"
   (nothing found = no information). Experimental: `checker/audio_detectors/` (local AI-voice
   detectors, same interface as `checker/detectors/` but `score(audio) -> float`), run through

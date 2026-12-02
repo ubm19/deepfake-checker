@@ -237,3 +237,12 @@ retrain. Add a third rival, the "cleanliness index": the plain average of the st
 that were on the same side in all five rounds, each with a direction fixed in advance (no learning
 from labels). Freeze all three (full, small, clean) before test round 6 is collected.
 ```
+
+## משימה 23: המוח, גרסה 7, ודוח לפי סוג הסרטון האמיתי ✅
+
+```
+Read AGENTS.md first. Add the checked videos of test round 6 to tests/brain_data.csv (set=set6) and
+retrain all three brains; they are frozen for round 7. In train_brain.py, break the leave-one-out
+scores down by the kind of real video (authentic / false context / wrongly called AI, from the note
+in tests/labels.csv), because a false alarm on a video people already called AI is the worst case.
+```

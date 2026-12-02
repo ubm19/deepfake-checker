@@ -32,7 +32,7 @@ FAKE = "מזויף"
 BOOTSTRAP = 2000  # כמה פעמים דוגמים מחדש בשביל טווח הביטחון
 PERMUTATIONS = 100  # כמה פעמים מערבבים במבחן הערבוב
 # סבבי הבדיקה (עמודה set ב-tests/brain_data.csv), לפי הסדר שבו נאספו. סבב חדש מוסיפים בסוף.
-SET_ORDER = ("discovery", "validation", "set3", "set4", "set5")
+SET_ORDER = ("discovery", "validation", "set3", "set4", "set5", "set6")
 
 
 def values_from_row(row: dict) -> dict:
@@ -54,8 +54,11 @@ def values_from_row(row: dict) -> dict:
     return values
 
 
-def load_rows(paths: list):
-    """קורא קבצי CSV. מחזיר (מספרים, תוויות 1=מזויף, שם הקבוצה). שורות בלי מדידות מדלגים."""
+def load_rows(paths: list, urls: list = None):
+    """קורא קבצי CSV. מחזיר (מספרים, תוויות 1=מזויף, שם הקבוצה). שורות בלי מדידות מדלגים.
+
+    urls: אם נותנים רשימה ריקה, היא מתמלאת בקישורים של השורות שנכנסו, באותו סדר.
+    """
     rows, labels, sets = [], [], []
     for path in paths:
         with open(path, encoding="utf-8-sig") as fh:
@@ -66,7 +69,42 @@ def load_rows(paths: list):
                 rows.append(values)
                 labels.append(1 if (row.get("expected") or "").strip() == FAKE else 0)
                 sets.append((row.get("set") or "").strip())
+                if urls is not None:
+                    urls.append((row.get("url") or "").strip())
     return rows, labels, sets
+
+
+CLAIMED_AI = "נטען בטעות שזה AI"  # כך מסומנים ב-labels.csv סרטונים אמיתיים שאנשים טענו שהם AI
+LABELS_PATH = "tests/labels.csv"
+
+
+def real_kind(expected: str, note: str) -> str:
+    """איזה סוג של סרטון אמיתי זה: הכי חשוב לדעת אם המוח טועה דווקא על אלה "שנטען שהם AI"."""
+    if CLAIMED_AI in (note or ""):
+        return "אמיתי שנטען בטעות שהוא AI"
+    if (expected or "").strip() == "אמיתי, הקשר שקרי":
+        return "אמיתי בהקשר שקרי"
+    return "אמיתי (מקורי)"
+
+
+def by_real_kind(scores, labels, urls, labels_path: str = LABELS_PATH) -> list:
+    """שורות דוח: לכל סוג של סרטון אמיתי, כמה המוח מבדיל בינו לבין הזיופים, וכמה מהם קיבלו ציון גבוה."""
+    try:
+        with open(labels_path, encoding="utf-8-sig") as fh:
+            info = {r["url"].strip(): (r.get("expected"), r.get("note")) for r in csv.DictReader(fh)}
+    except OSError:
+        return []
+    fakes = [s for s, y in zip(scores, labels) if y == 1]
+    groups = {}
+    for s, y, u in zip(scores, labels, urls):
+        if y == 0 and u in info:
+            groups.setdefault(real_kind(*info[u]), []).append(s)
+    lines = []
+    for kind, values in sorted(groups.items()):
+        a = auc(fakes + values, [1] * len(fakes) + [0] * len(values))
+        lines.append(f"   {kind}: {len(values)} סרטונים | AUC מול הזיופים {a:.2f} | "
+                     f"קיבלו 50% ומעלה: {sum(v >= 0.5 for v in values)} | 70% ומעלה: {sum(v >= 0.7 for v in values)}")
+    return lines
 
 
 def auc(scores, labels) -> float:
@@ -140,7 +178,8 @@ def main(argv: list) -> None:
         permutations = int(argv[argv.index("--permutations") + 1])
         argv = [a for i, a in enumerate(argv) if a != "--permutations" and argv[i - 1] != "--permutations"]
     paths = [a for a in argv if not a.startswith("--")] or [DEFAULT_DATA]
-    rows, labels, sets = load_rows(paths)
+    urls = []
+    rows, labels, sets = load_rows(paths, urls)
     print(f"{len(rows)} סרטונים ({sum(labels)} מזויפים, {len(labels) - sum(labels)} אמיתיים). "
           f"עונש L2 = {brain.LAMBDA}\n")
 
@@ -148,6 +187,10 @@ def main(argv: list) -> None:
     print(report("טביעת אצבע לבד (להשוואה)", fingerprint, labels))
     loo = brain.leave_one_out(rows, labels)
     print(report("המוח, השאר-אחד-בחוץ      ", loo, labels))
+    kinds = by_real_kind(loo, labels, urls)
+    if kinds:
+        print("   לפי סוג הסרטון האמיתי (השאר-אחד-בחוץ):")
+        print("\n".join(kinds))
     if permutations:
         p = permutation_p(rows, labels, auc(loo, labels), permutations)
         print(f"   מבחן ערבוב ({permutations} פעמים): p = {p:.3f}"
