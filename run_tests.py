@@ -33,7 +33,7 @@ CHECK_NAMES = {"signature": "חתימה", "source": "מקור", "image": "תמו
                "audio": "קול", "content": "תוכן", "detectra": "Detectra", "smaug": "Smaug",
                "watermark": "סימן מים", "tropa": "קול Tropa", "voiceguard": "קול VoiceGuard",
                "fingerprint": "טביעת אצבע", "motion": "תנועה", "color": "צבע",
-               "brain": "המוח", "voice": "קול מתמטי"}
+               "brain": "המוח", "voice": "קול מתמטי", "noise": "רעש מצלמה"}
 
 # הגלאים שמשווים ביניהם בסוף ההרצה (Sightengine וגם הגלאים המקומיים)
 DETECTOR_NAMES = ("image", "detectra", "smaug", "watermark", "tropa", "voiceguard", "fingerprint")
@@ -58,8 +58,12 @@ FEATURES = {
     "voice_noise_floor": "רעש רקע (dB)", "voice_digital_silence": "שקט דיגיטלי",
     "voice_pause_regularity": "פיזור ההפסקות", "voice_pitch_jitter": "רעד בגובה הקול",
     "voice_high_band": "אנרגיה מעל 4kHz", "voice_flatness": "שטיחות הספקטרום של הקול",
+    # חלק 4: הרעש של המצלמה (checker/check_noise.py)
+    "noise_level": "עוצמת הרעש", "noise_clean_share": "אזור נקי מרעש", "noise_nlf_slope": "רעש מול בהירות",
+    "noise_temporal_corr": "רעש שנשאר במקום", "noise_spatial_corr": "רעש חלק",
+    "noise_kurtosis": "צורת הרעש",
 }
-FEATURE_CHECKS = ("motion", "color", "voice")  # הבדיקות שהמספרים שלהן מוצגים בשורה של כל סרטון
+FEATURE_CHECKS = ("motion", "color", "voice", "noise")  # הבדיקות שהמספרים שלהן מוצגים בשורה של כל סרטון
 
 # תגיות שיש כמעט בכל קובץ mp4 ולא מלמדות כלום. לא שומרים אותן בטבלה, כדי שיהיה מקום לחשובות.
 BORING_TAGS = ("major_brand", "minor_version", "compatible_brands", "language", "vendor_id")
@@ -219,26 +223,71 @@ def compare_detectors(out_rows: list, thresholds=(50, 65, 80, 90)) -> list:
     return lines
 
 
+# בדיקת יציבות: מספר "מחזיק" רק אם בכל סבב בדיקה (עמודה round ב-labels.csv) הוא באותו צד,
+# ולפחות 0.05 רחוק מניחוש (AUC 0.5). סבב עם פחות מ-5 זיופים או 5 אמיתיים לא נספר.
+MIN_PER_ROUND = 5
+STABLE_MARGIN = 0.05
+
+
+def _split(rows: list, column: str):
+    """הערכים של עמודה, מחולקים לזיופים ולאמיתיים (שורות בלי ערך מדלגים)."""
+    fakes, reals = [], []
+    for row in rows:
+        try:
+            value = float(row.get(column, ""))
+        except (TypeError, ValueError):
+            continue
+        (fakes if (row.get("expected") or "").strip() == FAKE else reals).append(value)
+    return fakes, reals
+
+
+def _round_of(row) -> str:
+    return str(row.get("round") or "").strip()
+
+
+def per_round_auc(out_rows: list, column: str) -> list:
+    """[(סבב, AUC או None)] לכל סבב בדיקה, לפי הסדר."""
+    rounds = sorted({_round_of(r) for r in out_rows} - {""}, key=lambda k: (len(k), k))
+    result = []
+    for k in rounds:
+        fakes, reals = _split([r for r in out_rows if _round_of(r) == k], column)
+        enough = len(fakes) >= MIN_PER_ROUND and len(reals) >= MIN_PER_ROUND
+        result.append((k, _auc(fakes, reals) if enough else None))
+    return result
+
+
+def holds_in_every_round(per_round: list) -> bool:
+    """True אם המספר נמדד בכל הסבבים (לפחות 2), ובכולם הוא באותו צד ורחוק מספיק מניחוש."""
+    values = [a for _k, a in per_round]
+    if len(values) < 2 or any(a is None for a in values):
+        return False
+    return all(a >= 0.5 + STABLE_MARGIN for a in values) or all(a <= 0.5 - STABLE_MARGIN for a in values)
+
+
 def compare_features(out_rows: list) -> list:
     """לכל מספר גולמי של המנוע המתמטי: האם הוא גבוה יותר בזיופים או באמיתיים, וכמה חזק (AUC).
 
     AUC 0.5 = לא מבדיל בכלל. ככל שהוא רחוק יותר מ-0.5 (למעלה או למטה), המספר מבדיל טוב יותר.
+    אם יש כמה סבבי בדיקה, מודפס גם ה-AUC בכל סבב לבד: מספר שמבדיל רק בסבב אחד הוא כנראה מקרה.
     """
-    lines = []
+    lines, stable = [], []
     for column, label in FEATURES.items():
-        fakes, reals = [], []
-        for row in out_rows:
-            try:
-                value = float(row.get(column, ""))
-            except (TypeError, ValueError):
-                continue
-            (fakes if (row.get("expected") or "").strip() == FAKE else reals).append(value)
+        fakes, reals = _split(out_rows, column)
         auc = _auc(fakes, reals)
         if auc is None:
             continue
         side = "גבוה יותר בזיופים" if auc >= 0.5 else "נמוך יותר בזיופים"
         lines.append(f"{label}: AUC {auc:.2f} ({side}, כוח הבחנה {abs(auc - 0.5) * 2:.2f}) | "
                      f"חציון בזיופים {sorted(fakes)[len(fakes) // 2]:g}, באמיתיים {sorted(reals)[len(reals) // 2]:g}")
+        per_round = per_round_auc(out_rows, column)
+        if len(per_round) > 1:
+            text = " | ".join(f"סבב {k}: {'-' if a is None else f'{a:.2f}'}" for k, a in per_round)
+            mark = "  ✓ מחזיק בכל הסבבים" if holds_in_every_round(per_round) else ""
+            lines.append(f"   לפי סבב: {text}{mark}")
+            if mark:
+                stable.append(label)
+    if lines and any(line.startswith("   לפי סבב") for line in lines):
+        lines.append("מחזיקים בכל הסבבים: " + (", ".join(stable) if stable else "אף אחד"))
     return lines
 
 

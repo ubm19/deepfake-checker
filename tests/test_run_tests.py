@@ -110,3 +110,52 @@ def test_summary_reads_numbers_back_from_csv(tmp_path, capsys):
     run_tests.summary([str(path)])
     out = capsys.readouterr().out
     assert "2 סרטונים נבדקו, 1 לא נבדקו" in out and "AUC 1.00" in out
+
+
+def _rows(values_by_round):
+    """שורות מומצאות: לכל סבב, רשימה של (מזויף?, ערך)."""
+    rows = []
+    for rnd, items in values_by_round.items():
+        for fake, value in items:
+            rows.append({"expected": "מזויף" if fake else "אמיתי", "round": rnd, "voice_digital_silence": value})
+    return rows
+
+
+def test_per_round_auc_and_the_stability_mark():
+    good = [(True, 0.9)] * 5 + [(False, 0.1)] * 5  # מבדיל מצוין בכל סבב
+    lines = run_tests.compare_features(_rows({"1": good, "2": good, "3": good}))
+    assert "   לפי סבב: סבב 1: 1.00 | סבב 2: 1.00 | סבב 3: 1.00  ✓ מחזיק בכל הסבבים" in lines
+    assert lines[-1] == "מחזיקים בכל הסבבים: שקט דיגיטלי"
+
+
+def test_a_number_that_flips_between_rounds_does_not_hold():
+    good = [(True, 0.9)] * 5 + [(False, 0.1)] * 5
+    flipped = [(True, 0.1)] * 5 + [(False, 0.9)] * 5
+    lines = run_tests.compare_features(_rows({"1": good, "2": flipped}))
+    assert "   לפי סבב: סבב 1: 1.00 | סבב 2: 0.00" in lines
+    assert lines[-1] == "מחזיקים בכל הסבבים: אף אחד"
+
+
+def test_small_round_is_not_counted_and_blocks_the_mark():
+    good = [(True, 0.9)] * 5 + [(False, 0.1)] * 5
+    tiny = [(True, 0.9)] * 2 + [(False, 0.1)] * 2  # פחות מ-5 מכל סוג
+    per_round = run_tests.per_round_auc(_rows({"1": good, "2": tiny}), "voice_digital_silence")
+    assert per_round == [("1", 1.0), ("2", None)]
+    assert not run_tests.holds_in_every_round(per_round)
+
+
+def test_no_round_column_no_per_round_lines():
+    rows = [{k: v for k, v in r.items() if k != "round"}
+            for r in _rows({"1": [(True, 0.9)] * 5 + [(False, 0.1)] * 5})]
+    lines = run_tests.compare_features(rows)
+    assert len(lines) == 1 and lines[0].startswith("שקט דיגיטלי: AUC 1.00")
+
+
+def test_labels_have_a_round_for_every_video():
+    import csv
+
+    with open(run_tests.LABELS, encoding="utf-8-sig") as fh:
+        rows = list(csv.DictReader(fh))
+    assert rows and all((r.get("round") or "").strip().isdigit() for r in rows)
+    rounds = [int(r["round"]) for r in rows]
+    assert rounds == sorted(rounds)  # סבב חדש תמיד בסוף הקובץ
