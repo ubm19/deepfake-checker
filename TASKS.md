@@ -290,3 +290,11 @@ Read AGENTS.md first. The fps24 hint should match exactly 24 fps (what AI genera
 23.976 (24000/1001, the TV and film rate, also used by real broadcast clips). Measure the trade-off
 on the saved benchmark results and report it.
 ```
+
+## משימה 29: המוח, גרסה 8 (סבבים 1 עד 7) ✅
+
+```
+Read AGENTS.md first. Add the checked videos of test round 7 to tests/brain_data.csv (set=set7),
+recompute the fingerprint values with the current rule (exactly 24 fps), add set7 to
+train_brain.SET_ORDER, retrain all three brains and freeze them for round 8.
+```

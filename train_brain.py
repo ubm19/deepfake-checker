@@ -32,7 +32,7 @@ FAKE = "מזויף"
 BOOTSTRAP = 2000  # כמה פעמים דוגמים מחדש בשביל טווח הביטחון
 PERMUTATIONS = 100  # כמה פעמים מערבבים במבחן הערבוב
 # סבבי הבדיקה (עמודה set ב-tests/brain_data.csv), לפי הסדר שבו נאספו. סבב חדש מוסיפים בסוף.
-SET_ORDER = ("discovery", "validation", "set3", "set4", "set5", "set6")
+SET_ORDER = ("discovery", "validation", "set3", "set4", "set5", "set6", "set7")
 
 
 def values_from_row(row: dict) -> dict:

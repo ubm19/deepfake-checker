@@ -97,7 +97,9 @@ so keep changes small, readable and well commented.
   video: the brain is weakest exactly on real videos that people wrongly called AI (AUC 0.71, 2 of 10
   scored 70% or more), the case that matters most. Round 7 (37 videos, a clean test of v7): full brain
   AUC 0.73, small 0.83, Smaug 0.46. Over the clean rounds 5-7 (80 videos): full 0.82, small 0.79,
-  Smaug 0.63, so replacing Smaug with the brain (#38) held up.
+  Smaug 0.63, so replacing Smaug with the brain (#38) held up. Version 8: all three retrained on
+  rounds 1-7 (251 videos; leave-one-out AUC 0.82), with the fingerprint values in `brain_data.csv`
+  recomputed under the exact-24-fps rule; frozen for round 8.
 - `check_watermark.py`: OCR with rapidocr for visible AI-tool watermarks such as "Sora", "Veo", "KlingAI"
   (nothing found = no information). Experimental: `checker/audio_detectors/` (local AI-voice
   detectors, same interface as `checker/detectors/` but `score(audio) -> float`), run through
