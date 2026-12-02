@@ -32,7 +32,7 @@ so keep changes small, readable and well commented.
   yellow (`judge.LOCAL`), never red on its own; `watermark` is regular: alone it gives yellow, and
   red only together with another detector (`judge.WATERMARK`); `fingerprint` is regular and can only
   make a video yellow (`judge.FINGERPRINT`), never red; `detectra`, `tropa`, `voiceguard`, `motion`,
-  `color` and `voice` are experimental.
+  `color`, `voice` and `noise` are experimental.
 - `check_fingerprint.py` (regular, no model): hints from the file itself (ffprobe): an exact
   generator length (4, 5, 6, 8, 10, 12, 15 s), 24 fps, an AI tool name in the tags. No hint = None.
   Validated on new videos before it reached the judge (9 of 20 fakes, 0 of 26 real); on test set 3
@@ -48,6 +48,12 @@ so keep changes small, readable and well commented.
 - `check_voice.py` (experimental, math engine part 3, numpy only, on the 16 kHz wav): noise floor in the
   quiet parts, digital silence, how even the pauses are, pitch jitter (autocorrelation), energy above
   4 kHz and spectral flatness. Measures only; background music confuses all of these.
+- `check_noise.py` (experimental, math engine part 4, numpy only): the camera's noise, on a 256x256
+  crop at full resolution (scaling would erase it). In flat areas: noise strength, how much is
+  perfectly clean, noise variance vs brightness (a real sensor has more noise in bright areas),
+  temporal and spatial correlation of the noise, kurtosis. Measures only. Result on 172 social-media
+  videos: no number holds across rounds; platform compression erases most camera noise (median noise
+  is at the 8-bit quantization step). It may still matter for original files uploaded from a phone.
 - `checker/brain.py` ("the brain", experimental): our own ridge logistic regression in numpy over all
   the math numbers (fingerprint, motion, color, voice noise floor and digital silence, TikTok's AI label), with bits per pixel and the platform (from the URL,
   training only) as control variables that are learned but never affect the score. It runs after the other checks (`pipeline.AFTER`, gets their
@@ -76,6 +82,10 @@ so keep changes small, readable and well commented.
 New detection logic is our own math: numpy, ffmpeg and the Python standard library. No pretrained
 models, no model downloads, no external services. Every new signal starts as an experimental check
 that saves its raw numbers, gets measured with `run_tests.py`, and only then gets a score.
+A number counts only if it holds in **every** test round: `tests/labels.csv` has a `round` column
+(the collection round, 1, 2, 3, ...; new videos get the next number, at the end of the file), and
+`run_tests.py` prints the AUC of every math number per round and marks the ones that hold with ✓.
+As of round 4 only one does: digital silence in the voice (0.63, 0.56, 0.63, 0.78).
 The existing models and Sightengine stay until our own checks beat them on the numbers.
 
 ## Hard rules
