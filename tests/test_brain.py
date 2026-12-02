@@ -208,6 +208,43 @@ def test_small_brain_check_has_its_own_name(tmp_path, monkeypatch):
     assert missing.name == "brain_small" and missing.fake_score is None and missing.error == "no weights"
 
 
+def test_clean_index_uses_fixed_directions_and_no_labels():
+    """מדד הניקיון לא לומד מהתשובות: אותו מודל יוצא גם אם מערבבים את התוויות."""
+    rows, labels = synthetic(40)
+    model = brain.fit_clean(rows)
+    assert model["signs"] == [brain.CLEAN_SIGNS[n] for n in model["features"]]
+    # מה שדוחף לכיוון "נקי מדי": דמיון בין פריימים גבוה, הבהוב נמוך
+    base = {name: float(np.nanmean([r.get(name, np.nan) for r in rows])) for name in model["features"]}
+    clean_like = {**base, "motion_coherence": 0.9999, "color_flicker": 0.0001}
+    camera_like = {**base, "motion_coherence": 0.90, "color_flicker": 0.5}
+    low, high = brain.predict_clean(model, [camera_like, clean_like])
+    assert high > 0.5 > low
+    assert brain.predict_clean(model, [{}])[0] == 0.5  # בלי שום מדידה: באמצע בדיוק
+
+
+def test_saved_clean_index_matches_the_signs():
+    model = brain.load(brain.CLEAN_WEIGHTS_PATH)
+    assert model is not None, "חסר checker/brain_weights_clean.json: הריצו python train_brain.py"
+    assert model["features"] == list(brain.CLEAN_SIGNS)
+    assert model["signs"] == [brain.CLEAN_SIGNS[n] for n in model["features"]]
+
+
+def test_clean_check_never_raises_and_has_its_own_name(tmp_path, monkeypatch):
+    monkeypatch.setattr(brain, "CLEAN_WEIGHTS_PATH", str(tmp_path / "missing.json"))
+    res = brain.check_clean({})
+    assert res.name == "brain_clean" and res.fake_score is None and res.error == "no weights"
+    rows, _labels = synthetic(20)
+    path = tmp_path / "clean.json"
+    path.write_text(json.dumps(brain.fit_clean(rows)), encoding="utf-8")
+    monkeypatch.setattr(brain, "CLEAN_WEIGHTS_PATH", str(path))
+    assert brain.check_clean({}).error.startswith("only 0 of")  # אין מדידות: אין ציון
+    results = {"motion": CheckResult("motion", None, details={"coherence": 0.999}),
+               "color": CheckResult("color", None, details={"flicker": 0.001, "boiling": 0.1,
+                                                              "bright_clip": 0.0, "spectral_slope": -2.5})}
+    res = brain.check_clean(results)
+    assert res.name == "brain_clean" and res.error is None and 0 < res.fake_score < 1
+
+
 def test_train_brain_reads_results_csv_and_reports(tmp_path, capsys, monkeypatch):
     rows, labels = synthetic(40)
     path = tmp_path / "results.csv"
@@ -231,6 +268,8 @@ def test_train_brain_reads_results_csv_and_reports(tmp_path, capsys, monkeypatch
     small_path = tmp_path / "weights_small.json"
     monkeypatch.setattr(brain, "WEIGHTS_PATH", str(out_path))
     monkeypatch.setattr(brain, "SMALL_WEIGHTS_PATH", str(small_path))  # לא לדרוס את הקבצים האמיתיים
+    clean_path = tmp_path / "weights_clean.json"
+    monkeypatch.setattr(brain, "CLEAN_WEIGHTS_PATH", str(clean_path))
     train_brain.main(["--permutations", "0", str(path)])
     out = capsys.readouterr().out
     assert "השאר-אחד-בחוץ" in out and "95%" in out
@@ -243,6 +282,9 @@ def test_train_brain_reads_results_csv_and_reports(tmp_path, capsys, monkeypatch
     small = json.loads(small_path.read_text(encoding="utf-8"))
     assert small["features"] == list(brain.STABLE) + brain.CONTROL_NAMES and small["trained_on"] == 40
     assert "יציבים (המוח הקטן)" in out and "המוח הקטן (רק המספרים היציבים)" in out
+    assert "מדד הניקיון (בלי לימוד)" in out
+    clean = json.loads(clean_path.read_text(encoding="utf-8"))
+    assert clean["kind"] == "clean_index" and clean["features"] == list(brain.CLEAN_SIGNS)
 
     train_brain.main(["--dry", "--permutations", "0", str(path)])
     assert "לא שומרים" in capsys.readouterr().out
