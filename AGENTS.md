@@ -34,11 +34,13 @@ so keep changes small, readable and well commented.
   `checker/check_local.py` `make_check(name)` turns a detector into a regular check.
 - Experimental checks (`pipeline.EXPERIMENTAL`) run only when `EXPERIMENTAL_CHECKS` asks for them
   (`run_tests.py` does). Their results are measured, but the judge never sees them until they are
-  calibrated with numbers (rule 3). Today: `smaug` is a regular check that can only make a video
-  yellow (`judge.LOCAL`), never red on its own; `watermark` is regular: alone it gives yellow, and
-  red only together with another detector (`judge.WATERMARK`); `fingerprint` is regular and can only
-  make a video yellow (`judge.FINGERPRINT`), never red; `detectra`, `tropa`, `voiceguard`, `motion`,
-  `color`, `voice` and `noise` are experimental.
+  calibrated with numbers (rule 3). Today: `watermark` is regular: alone it gives yellow, and red
+  only together with Sightengine (`judge.WATERMARK`); `fingerprint` is regular and can only make a
+  video yellow (`judge.FINGERPRINT`), never red; `motion`, `color` and `voice` are regular but give no
+  score themselves (the brain needs their numbers); the brain (`pipeline.AFTER`) is regular and can
+  only make a video yellow (`judge.BRAIN` = 0.8), never red. `smaug` (moved out of the judge in
+  December 2026: the brain caught more fakes in the clean rounds 5-6, 11 of 18 vs 6 of 18, without a
+  900 MB model), `detectra`, `tropa`, `voiceguard` and `noise` are experimental.
 - `check_fingerprint.py` (regular, no model): hints from the file itself (ffprobe): an exact
   generator length (4, 5, 6, 8, 10, 12, 15 s), 24 fps, an AI tool name in the tags. No hint = None.
   Validated on new videos before it reached the judge (9 of 20 fakes, 0 of 26 real); on test set 3
@@ -66,7 +68,7 @@ so keep changes small, readable and well commented.
 - `checker/brain.py` ("the brain", experimental): our own ridge logistic regression in numpy over all
   the math numbers (fingerprint, motion, color, voice noise floor and digital silence, TikTok's AI label), with bits per pixel and the platform (from the URL,
   training only) as control variables that are learned but never affect the score. It runs after the other checks (`pipeline.AFTER`, gets their
-  results). Weights live in `checker/brain_weights.json`; retrain with `python train_brain.py`
+  results; it always runs, and its rivals in `pipeline.AFTER_EXPERIMENTAL` run only when asked). Weights live in `checker/brain_weights.json`; retrain with `python train_brain.py`
   (prints leave-one-out with a 95% bootstrap interval, a permutation test, and a "forward in time" test for
   each group of numbers: every test set is scored by a model trained only on the sets before it).
   Training data: `tests/brain_data.csv` (column `set`, order in `train_brain.SET_ORDER`). If you add a

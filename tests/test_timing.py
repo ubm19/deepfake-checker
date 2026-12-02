@@ -77,6 +77,7 @@ def _analyze_with(monkeypatch, tmp_path, checks, heavy):
     monkeypatch.setattr(pipeline, "decide", lambda results: sorted(results))
     monkeypatch.setattr(pipeline, "CHECKS", checks)
     monkeypatch.setattr(pipeline, "HEAVY", heavy)
+    monkeypatch.setattr(pipeline, "AFTER", {})  # בלי המוח: הבדיקה הזו רק על התור של הכבדות
     monkeypatch.setenv("EXPERIMENTAL_CHECKS", "")
     return pipeline.analyze("x.mp4")
 

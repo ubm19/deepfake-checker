@@ -136,6 +136,7 @@ def test_judge_never_sees_experimental_checks(tmp_path, monkeypatch):
     monkeypatch.setattr(pipeline, "decide", fake_decide)
     monkeypatch.setattr(pipeline, "CHECKS", {"image": lambda m: CheckResult("image", 0.1)})
     monkeypatch.setattr(pipeline, "EXPERIMENTAL", {"detectra": lambda m: CheckResult("detectra", 0.99)})
+    monkeypatch.setattr(pipeline, "AFTER", {})  # כאן בודקים רק את הגלאי הניסיוני, בלי המוח
     monkeypatch.setenv("EXPERIMENTAL_CHECKS", "detectra")
 
     verdict, results = pipeline.analyze("x.mp4")

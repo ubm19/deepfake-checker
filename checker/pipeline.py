@@ -17,8 +17,10 @@ CHECKS = {
     "image": check_image.check,
     "audio": check_audio.check,
     "content": check_content.check,
-    # גלאי AI מקומי (בלי שירות חיצוני). אצל השופט הוא יכול רק להדליק צהוב, לא אדום (judge.LOCAL)
-    "smaug": check_local.make_check("smaug"),
+    # המנוע המתמטי (בלי מודל, רק numpy). אין להם ציון משלהם; המוח (AFTER) משקלל את המספרים שלהם
+    "motion": check_motion.check,  # איך התמונה זזה
+    "color": check_color.check,  # צבע, אור ו"רתיחה"
+    "voice": check_voice.check,  # הקול (רעש רקע, שקט דיגיטלי, הפסקות)
     # סימן מים גלוי של כלי AI. לבד: צהוב. יחד עם עוד גלאי שחושד: אדום (judge.WATERMARK)
     "watermark": check_watermark.check,
     # טביעת האצבע של הקובץ (אורך קבוע של כלי AI וכו'). בלי מודל. רק צהוב, לא אדום (judge.FINGERPRINT)
@@ -29,22 +31,25 @@ CHECKS = {
 # EXPERIMENTAL_CHECKS (למשל "detectra,smaug"; run_tests.py עושה את זה לבד).
 # התוצאות שלהן חוזרות ב-results ונמדדות, אבל השופט לא רואה אותן (חוק 3 ב-AGENTS.md).
 EXPERIMENTAL = {
+    # גלאי AI מקומי (מודל של 900MB). היה בשופט עד דצמבר 2026, והמוח שלנו החליף אותו (judge.BRAIN):
+    # בסבבים 5 ו-6 המוח תפס יותר זיופים, בלי מודל ובלי 20 השניות שלו. ממשיכים למדוד אותו להשוואה
+    "smaug": check_local.make_check("smaug"),
     "detectra": check_local.make_check("detectra"),
     "tropa": check_audio.make_check("tropa"),  # גלאי קול AI
     "voiceguard": check_audio.make_check("voiceguard"),  # גלאי קול AI, קל ומהיר
-    "motion": check_motion.check,  # המנוע המתמטי: איך התמונה זזה. בלי מודל, רק numpy
-    "color": check_color.check,  # המנוע המתמטי: צבע, אור ו"רתיחה". בלי מודל, רק numpy
-    "voice": check_voice.check,  # המנוע המתמטי: הקול (רעש רקע, הפסקות, רעד בקול). בלי מודל
     "noise": check_noise.check,  # המנוע המתמטי: הרעש של המצלמה (האם הוא מציית לפיזיקה של חיישן). בלי מודל
 }
 
 
 # בדיקות "מסכמות": רצות אחרי כל השאר, ומקבלות את התוצאות שלהן במקום את הסרטון.
-# גם הן ניסיוניות: רצות רק כשמבקשים אותן ב-EXPERIMENTAL_CHECKS, והשופט לא רואה אותן.
+# המוח רץ תמיד, והשופט רואה אותו: הוא יכול להדליק רק צהוב, אף פעם לא אדום (judge.BRAIN).
 AFTER = {
     "brain": brain.check,  # המוח: נוסחה שלנו שמשקללת את כל המספרים (checker/brain.py)
-    "brain_small": brain.check_small,  # המוח הקטן: רק המספרים היציבים. מתחרה למוח הגדול בסבב 5
-    "brain_clean": brain.check_clean,  # מדד הניקיון: ממוצע פשוט, בלי לימוד. מתחרה שלישי בסבב 6
+}
+# המתחרים של המוח: ניסיוניים. רצים רק כשמבקשים אותם ב-EXPERIMENTAL_CHECKS, והשופט לא רואה אותם.
+AFTER_EXPERIMENTAL = {
+    "brain_small": brain.check_small,  # המוח הקטן: רק המספרים היציבים
+    "brain_clean": brain.check_clean,  # מדד הניקיון: ממוצע פשוט, בלי לימוד (נכשל בסבב 6)
 }
 
 
@@ -109,14 +114,15 @@ def analyze(video_path: str, post: dict = None, frames_dir: str = None):
         with ThreadPoolExecutor(max_workers=len(checks)) as pool:
             futures = {name: pool.submit(_run, name, fn, media) for name, fn in checks.items()}
             results = {name: fut.result() for name, fut in futures.items()}
-        for name in _wanted():  # הבדיקות המסכמות, אחרי שכל השאר סיימו
-            if name in AFTER:
-                results[name] = _safe(name, AFTER[name], results)
+        # הבדיקות המסכמות, אחרי שכל השאר סיימו: המוח תמיד, והמתחרים שלו רק כשמבקשים
+        after = {**AFTER, **{n: AFTER_EXPERIMENTAL[n] for n in _wanted() if n in AFTER_EXPERIMENTAL}}
+        for name, fn in after.items():
+            results[name] = _safe(name, fn, results)
         if frames_dir:
             source = results.get("source")
             copy_keyframes(source.details.get("keyframes") if source else [], frames_dir)
-        # השופט מקבל רק את הבדיקות הקבועות. הניסיוניות חוזרות ב-results בשביל המדידה.
-        return decide({n: r for n, r in results.items() if n in CHECKS}), results
+        # השופט מקבל רק את הבדיקות הקבועות ואת המוח. הניסיוניות חוזרות ב-results בשביל המדידה.
+        return decide({n: r for n, r in results.items() if n in CHECKS or n in AFTER}), results
     finally:
         cleanup(media)
 

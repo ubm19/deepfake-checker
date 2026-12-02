@@ -118,41 +118,48 @@ def test_report_names_skipped_checks_in_hebrew():
     assert "ניתוח קול" in md and "audio" not in md
 
 
-# --- הגלאי המקומי (smaug): יכול להדליק רק צהוב, אף פעם לא אדום לבד ---
+# --- המוח (נוסחה שלנו, בלי מודל): יכול להדליק רק צהוב, אף פעם לא אדום ---
+# (עד דצמבר 2026 התפקיד הזה היה של Smaug. השופט כבר לא רואה אותו בכלל.)
 
-def with_local(score, **scores):
+def with_brain(score, **scores):
     res = results(**scores)
-    res["smaug"] = r("smaug", score, "גלאי AI נוסף", confidence=0.5)
+    res["brain"] = r("brain", score, "הניתוח המתמטי שלנו נותן 90% שזה AI. הכי השפיע: רוויה.", confidence=0.3)
     return res
 
 
-def test_local_detector_blocks_green():
-    # בלי הגלאי המקומי זה היה ירוק (התמונה נקייה). עכשיו: צהוב "חשוד"
+def test_brain_blocks_green_and_explains_first():
+    # בלי המוח זה היה ירוק (התמונה נקייה). עכשיו: צהוב "חשוד", וההסבר של המוח ראשון
     assert decide(results(image=0.05, content=0.1)).color == GREEN
-    verdict = decide(with_local(0.95, image=0.05, content=0.1))
+    verdict = decide(with_brain(0.9, image=0.05, content=0.1))
     assert verdict.color == YELLOW and verdict.headline.startswith("חשוד")
+    assert verdict.reasons[0].startswith("הניתוח המתמטי שלנו")
 
 
-def test_local_detector_alone_is_never_red():
-    assert decide(with_local(1.0)).color == YELLOW
-    assert decide(with_local(1.0, image=0.4)).color == YELLOW
-    assert decide(with_local(1.0, image=0.1, content=0.1)).color == YELLOW
+def test_brain_alone_is_never_red():
+    assert decide(with_brain(1.0)).color == YELLOW
+    assert decide(with_brain(1.0, image=0.4)).color == YELLOW
+    assert decide(with_brain(1.0, image=0.1, content=0.1)).color == YELLOW
 
 
-def test_low_local_score_changes_nothing():
-    assert decide(with_local(0.5, image=0.05, content=0.1)).color == GREEN
-    assert decide(with_local(0.1, image=0.9)).color == RED  # אדום עדיין רק מהבדיקות הקודמות
+def test_low_brain_score_changes_nothing():
+    assert decide(with_brain(0.79, image=0.05, content=0.1)).color == GREEN  # מתחת ל-BRAIN
+    assert decide(with_brain(0.1, image=0.9)).color == RED  # אדום עדיין רק מהבדיקות האחרות
 
 
-def test_local_detector_without_answer_changes_nothing():
-    res = with_local(None, image=0.05, content=0.1)
-    assert decide(res).color == GREEN
+def test_brain_without_answer_changes_nothing():
+    assert decide(with_brain(None, image=0.05, content=0.1)).color == GREEN
 
 
-# --- סימן מים של כלי AI: לבד צהוב, עם עוד גלאי שחושד אדום ---
+def test_judge_ignores_smaug_now():
+    res = results(image=0.05, content=0.1)
+    res["smaug"] = r("smaug", 0.99, "גלאי AI נוסף", confidence=0.5)
+    assert decide(res).color == GREEN  # Smaug ניסיוני עכשיו: גם אם הגיע לשופט, הוא לא משנה כלום
 
-def with_watermark(local=None, **scores):
-    res = with_local(local, **scores)
+
+# --- סימן מים של כלי AI: לבד צהוב, עם Sightengine שחושד אדום ---
+
+def with_watermark(brain=None, **scores):
+    res = with_brain(brain, **scores)
     res["watermark"] = r("watermark", 0.95, "בסרטון מופיע סימן המים של Sora", confidence=0.9)
     return res
 
@@ -164,15 +171,16 @@ def test_watermark_alone_is_yellow():
 
 
 def test_watermark_with_another_detector_is_red():
-    verdict = decide(with_watermark(local=0.95))
+    verdict = decide(with_watermark(image=0.6))
     assert verdict.color == RED and "סימן מים" in verdict.headline
     assert any("Sora" in reason for reason in verdict.reasons)
-    assert decide(with_watermark(image=0.6)).color == RED
 
 
 def test_red_always_needs_two_different_signals():
-    assert decide(with_local(0.99)).color == YELLOW  # Smaug לבד
-    assert decide(with_watermark(local=0.5, image=0.3)).color == YELLOW  # סימן מים + גלאים שלא חושדים
+    assert decide(with_brain(0.99)).color == YELLOW  # המוח לבד
+    # המוח לא נספר כ"גלאי נוסף" לסימן המים: הוא כבר כולל את טביעת האצבע של אותו קובץ
+    assert decide(with_watermark(brain=0.99)).color == YELLOW
+    assert decide(with_watermark(brain=0.5, image=0.3)).color == YELLOW  # סימן מים + גלאים שלא חושדים
 
 
 def test_no_evidence_warns_against_dismissing_real_videos():
