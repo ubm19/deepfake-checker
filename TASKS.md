@@ -298,3 +298,11 @@ Read AGENTS.md first. Add the checked videos of test round 7 to tests/brain_data
 recompute the fingerprint values with the current rule (exactly 24 fps), add set7 to
 train_brain.SET_ORDER, retrain all three brains and freeze them for round 8.
 ```
+
+## משימה 30: סבב בדיקה 8 (מבחן נקי למוח גרסה 8) ✅
+
+```
+Read AGENTS.md first. Find new fact-checked videos for test round 8 (AI fakes, real videos in a false
+context, real videos people wrongly called AI, Hebrew news clips), add them to tests/labels.csv with
+round=8, run the benchmark on round 8 only and compare the frozen brains with Smaug.
+```

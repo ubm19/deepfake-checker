@@ -50,7 +50,7 @@ so keep changes small, readable and well commented.
   Validated on new videos before it reached the judge (9 of 20 fakes, 0 of 26 real); on test set 3
   it also flagged 3 of 18 real videos (news clips trimmed to 8 or 10 s), so it stays yellow-only.
   Test set 4: 12 of 15 fakes, 0 of 17 real; round 5: 3 of 8 fakes, 0 of 12 real. The red rule (TikTok
-  label + length) over all seven test rounds: 23 of 112 fakes red, 0 of 140 real videos red.
+  label + length) over all eight test rounds: 24 of 128 fakes red, 0 of 154 real videos red.
   Round 7 added 20 real Hebrew clips from official Israeli news accounts: 2 of them got a length hint
   (6.03 s and 14.93 s), so trimmed news clips remain the fingerprint's known weak spot.
   A candidate hint is measured but not used yet: `grid_aspect` (aspect ratio 20:11 as in 704x1280,
@@ -99,7 +99,12 @@ so keep changes small, readable and well commented.
   AUC 0.73, small 0.83, Smaug 0.46. Over the clean rounds 5-7 (80 videos): full 0.82, small 0.79,
   Smaug 0.63, so replacing Smaug with the brain (#38) held up. Version 8: all three retrained on
   rounds 1-7 (251 videos; leave-one-out AUC 0.82), with the fingerprint values in `brain_data.csv`
-  recomputed under the exact-24-fps rule; frozen for round 8.
+  recomputed under the exact-24-fps rule; frozen for round 8. Round 8 (30 videos, a clean test of v8):
+  full 0.74, small 0.81, Smaug 0.73, no real video at 80% or more from either brain. Over the clean
+  rounds 5-8 (110 videos): full 0.79, small 0.80, Smaug 0.65; at 80% or more the full brain flags 19
+  fakes and 3 real videos, the small one 19 fakes and 1 real video. So the small brain is now as good,
+  with fewer false alarms; whether it should replace the full one in the judge is Uri's call.
+  YouTube now asks the benchmark's GitHub servers to sign in, so YouTube links fail there.
 - `check_watermark.py`: OCR with rapidocr for visible AI-tool watermarks such as "Sora", "Veo", "KlingAI"
   (nothing found = no information). Experimental: `checker/audio_detectors/` (local AI-voice
   detectors, same interface as `checker/detectors/` but `score(audio) -> float`), run through
