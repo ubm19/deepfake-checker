@@ -50,7 +50,9 @@ so keep changes small, readable and well commented.
   Validated on new videos before it reached the judge (9 of 20 fakes, 0 of 26 real); on test set 3
   it also flagged 3 of 18 real videos (news clips trimmed to 8 or 10 s), so it stays yellow-only.
   Test set 4: 12 of 15 fakes, 0 of 17 real; round 5: 3 of 8 fakes, 0 of 12 real. The red rule (TikTok
-  label + length) over all six test rounds: 21 of 96 fakes red, 0 of 119 real videos red.
+  label + length) over all seven test rounds: 23 of 112 fakes red, 0 of 140 real videos red.
+  Round 7 added 20 real Hebrew clips from official Israeli news accounts: 2 of them got a length hint
+  (6.03 s and 14.93 s), so trimmed news clips remain the fingerprint's known weak spot.
   A candidate hint is measured but not used yet: `grid_aspect` (aspect ratio 20:11 as in 704x1280,
   the generators' 64-pixel grid, instead of a camera's 16:9). Rounds 1-7: 17 of 99 fakes, 2 of 120 real
   (both 352x640 renditions on X). Chosen after seeing the data, so it needs new rounds before it counts.
@@ -93,7 +95,9 @@ so keep changes small, readable and well commented.
   cleanliness index did not hold. All three were then retrained on rounds 1-6 (214 videos) and are
   frozen for round 7. `train_brain.py` also breaks the leave-one-out scores down by the kind of real
   video: the brain is weakest exactly on real videos that people wrongly called AI (AUC 0.71, 2 of 10
-  scored 70% or more), the case that matters most.
+  scored 70% or more), the case that matters most. Round 7 (37 videos, a clean test of v7): full brain
+  AUC 0.73, small 0.83, Smaug 0.46. Over the clean rounds 5-7 (80 videos): full 0.82, small 0.79,
+  Smaug 0.63, so replacing Smaug with the brain (#38) held up.
 - `check_watermark.py`: OCR with rapidocr for visible AI-tool watermarks such as "Sora", "Veo", "KlingAI"
   (nothing found = no information). Experimental: `checker/audio_detectors/` (local AI-voice
   detectors, same interface as `checker/detectors/` but `score(audio) -> float`), run through
