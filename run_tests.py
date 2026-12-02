@@ -417,7 +417,7 @@ def main():
     # כל הבדיקות הניסיוניות. מה שלא מותקן מחזיר "not installed" ולא מודפס בכל שורה.
     # (כולל המוח. שימו לב: הוא אומן על הסרטונים האלה עצמם, אז הציון שלו כאן אופטימי מדי.
     # הציון ההוגן שלו מודפס ב-train_brain.py, בשיטת "השאר-אחד-בחוץ".)
-    os.environ.setdefault("EXPERIMENTAL_CHECKS", ",".join(list(EXPERIMENTAL) + list(AFTER_EXPERIMENTAL)))
+    os.environ.setdefault("EXPERIMENTAL_CHECKS", "")  # BENCH ONLY: the app as users get it
     for name in detectors.DETECTORS:
         missing = detectors.missing_packages(name)
         status = "פעיל" if not missing else "לא מותקן (חסר: " + ", ".join(missing) + ")"
