@@ -43,6 +43,9 @@ so keep changes small, readable and well commented.
   it also flagged 3 of 18 real videos (news clips trimmed to 8 or 10 s), so it stays yellow-only.
   Test set 4: 12 of 15 fakes, 0 of 17 real; round 5: 3 of 8 fakes, 0 of 12 real. The red rule (TikTok
   label + length) over all six test rounds: 21 of 96 fakes red, 0 of 119 real videos red.
+  A candidate hint is measured but not used yet: `grid_aspect` (aspect ratio 20:11 as in 704x1280,
+  the generators' 64-pixel grid, instead of a camera's 16:9). Rounds 1-7: 17 of 99 fakes, 2 of 120 real
+  (both 352x640 renditions on X). Chosen after seeing the data, so it needs new rounds before it counts.
 - `check_motion.py` (experimental, "the math engine", numpy only): camera jitter (FFT phase
   correlation), volatility of frame-to-frame change, max similarity of adjacent frames. For now it only
   measures (fake_score=None); `run_tests.py` prints an AUC per number ("המנוע המתמטי").

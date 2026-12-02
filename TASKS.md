@@ -246,3 +246,12 @@ retrain all three brains; they are frozen for round 7. In train_brain.py, break 
 scores down by the kind of real video (authentic / false context / wrongly called AI, from the note
 in tests/labels.csv), because a false alarm on a video people already called AI is the worst case.
 ```
+
+## משימה 24: טביעת אצבע: יחס הצד של מחולל AI (נמדד בלבד) ✅
+
+```
+Read AGENTS.md first. In checker/check_fingerprint.py, measure the aspect ratio and flag 20:11
+(704x1280 and its scaled copies), the 64-pixel grid of video generators, versus a camera's 16:9.
+Save it in details and as a run_tests.py feature, but do not make it a hint yet: it was found after
+looking at the data, so the next test rounds decide.
+```

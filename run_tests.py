@@ -46,6 +46,8 @@ PRESENCE_CHECKS = ("watermark", "fingerprint")
 # המספרים הגולמיים של המנוע המתמטי (checker/check_motion.py). לכל אחד בודקים בסוף ההרצה
 # אם הוא מבדיל בין אמיתי למזויף (AUC), עוד לפני שבונים ממנו ציון.
 FEATURES = {
+    # טביעת האצבע של הקובץ: מועמד חדש לרמז, נמדד בלבד (checker/check_fingerprint.py)
+    "fingerprint_grid_aspect": "יחס צד של מחולל (20:11)",
     # חלק 1: תנועה (checker/check_motion.py)
     "motion_jitter": "רעידות מצלמה", "motion_volatility": "תנודתיות השינוי",
     "motion_coherence": "דמיון יתר", "motion_volatility_small": "תנודתיות בתמונה קטנה",

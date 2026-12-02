@@ -175,3 +175,27 @@ def test_run_tests_counts_no_hints_as_not_caught():
     lines = run_tests.compare_detectors(rows, thresholds=(50,))
     assert lines[0].startswith("טביעת אצבע: 2 זיופים, 1 אמיתיים")
     assert "תפס 1 מתוך 2 זיופים | סימן בטעות 0 מתוך 1 אמיתיים" in lines[1]
+
+
+def test_generator_grid_aspect():
+    from checker import check_fingerprint as cf
+
+    assert cf.is_generator_grid(704, 1280) and cf.is_generator_grid(1280, 704)  # Sora/Veo על רשת של 64
+    assert cf.is_generator_grid(320, 582) and cf.is_generator_grid(1080, 1964)  # אותו יחס אחרי הקטנה/הגדלה
+    assert not cf.is_generator_grid(720, 1280) and not cf.is_generator_grid(1080, 1920)  # 16:9 של טלפון
+    assert not cf.is_generator_grid(320, 568)  # הגרסה הקטנה של X ל-16:9
+    assert not cf.is_generator_grid(None, 1280) and not cf.is_generator_grid(0, 0)
+    assert cf.aspect_ratio(1280, 704) == cf.aspect_ratio(704, 1280)
+
+
+def test_grid_aspect_is_measured_but_not_a_hint():
+    """המועמד החדש נשמר ב-details, אבל לא משנה את הציון (חוק 3: קודם מודדים)."""
+    from checker import check_fingerprint as cf
+
+    meta = {"format": {"duration": "13.47"},
+            "streams": [{"codec_type": "video", "width": 704, "height": 1280, "avg_frame_rate": "30/1",
+                         "duration": "13.47"}, {"codec_type": "audio"}]}
+    res = cf.check(Media(video_path="x.mp4", workdir="/tmp", metadata=meta))
+    assert res.fake_score is None  # אין רמז "אמיתי" (אורך עקום, 30fps)
+    assert res.details["grid_aspect"] == 1.0 and res.details["aspect"] == 1.8182
+    assert res.details["hints"] == []
