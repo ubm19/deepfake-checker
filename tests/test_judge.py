@@ -173,3 +173,36 @@ def test_watermark_with_another_detector_is_red():
 def test_red_always_needs_two_different_signals():
     assert decide(with_local(0.99)).color == YELLOW  # Smaug לבד
     assert decide(with_watermark(local=0.5, image=0.3)).color == YELLOW  # סימן מים + גלאים שלא חושדים
+
+
+def test_no_evidence_warns_against_dismissing_real_videos():
+    """"דיבידנד השקרן": כשאין ראיות, מזכירים שגם "זה AI" היא טענה שצריכה הוכחה."""
+    verdict = decide(results())
+    assert verdict.color == YELLOW and verdict.headline.startswith("לא בטוח")
+    assert "פוסלים בטעות סרטון אמיתי" in verdict.actions[-1]
+    assert not any("חשד הוא לא הוכחה" in a for a in verdict.actions)  # כאן אין חשד בכלל
+
+
+def test_suspicious_yellow_reminds_that_detectors_err():
+    verdict = decide(results(image=0.6))
+    assert verdict.color == YELLOW and verdict.headline.startswith("חשוד")
+    assert "חשד הוא לא הוכחה" in verdict.actions[-1]
+    assert not any("פוסלים בטעות" in a for a in verdict.actions)
+
+
+def test_green_is_not_a_certificate():
+    verdict = decide(results(image=0.05))
+    assert verdict.color == GREEN
+    assert any("לא אישור" in a for a in verdict.actions)
+
+
+def test_red_actions_unchanged_and_report_footer():
+    verdict = decide(results(image=0.95))
+    assert verdict.color == RED
+    assert not any("טועים" in a for a in verdict.actions)  # באדום יש שני סימנים; לא מבלבלים
+    assert "גם גלאים טועים" in to_markdown(verdict)
+
+
+def test_no_evidence_with_scam_keeps_the_scam_actions():
+    verdict = decide(results(content=0.6))
+    assert any("קישורים" in a for a in verdict.actions)

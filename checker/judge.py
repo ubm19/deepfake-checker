@@ -60,11 +60,18 @@ ACTIONS = {
         "לא להעביר הלאה לפני שבודקים.",
         "לחפש את הנושא באתר חדשות אמין.",
         "לחפש את תמונות המפתח בחיפוש תמונות הפוך.",
+        "גלאי AI, גם שלנו, טועים לפעמים. חשד הוא לא הוכחה.",
     ],
     GREEN: [
         "עדיין כדאי לבדוק מתי ואיפה צולם, כי גם סרטון אמיתי יכול להיות מוצא מהקשרו.",
+        "\"לא מצאנו סימנים\" זה לא אישור שהסרטון אמיתי. גלאים טועים לשני הכיוונים.",
     ],
 }
+
+# "דיבידנד השקרן": כשאין שום ראיה, הסכנה היא לא רק להאמין לזיוף, אלא גם לפסול סרטון אמיתי
+# בטענה ש"זה AI". זה קרה במרץ 2026 בגוף בדיקת העובדות של ממשלת מקסיקו: הוא פסל סרטון אמיתי
+# בגלל גלאי AI, ואחר כך התנצל. לכן בצהוב של "אין ראיות" ההמלצה האחרונה היא זו.
+NO_EVIDENCE_ACTION = "גם הטענה \"זה נוצר ב-AI\" צריכה הוכחה. לפעמים פוסלים בטעות סרטון אמיתי."
 
 # נוסף רק כשבדיקת התוכן מצאה דפוסי הונאה (כסף, קישור, דחיפות וכו')
 SCAM_ACTIONS = [
@@ -73,7 +80,9 @@ SCAM_ACTIONS = [
 ]
 
 
-def _actions(color: str, scam: bool) -> list:
+def _actions(color: str, scam: bool, no_evidence: bool = False) -> list:
+    if no_evidence and not scam:
+        return ACTIONS[YELLOW][:-1] + [NO_EVIDENCE_ACTION]
     if not scam:
         return list(ACTIONS[color])
     if color == RED:
@@ -130,6 +139,7 @@ def decide(results: dict) -> Verdict:
     platform_label = bool(source and source.details.get("platform_ai_flags"))  # תווית של טיקטוק
 
     lead = []  # סיבה שחייבת להופיע ראשונה, כי בגללה נבחר הצבע
+    no_evidence = False  # צהוב כי אין ראיות לשום כיוון (ולא כי משהו חשוד)
     if sig is not None and sig >= 0.9:
         color, headline = RED, "כנראה נוצר ב-AI: בקובץ יש חתימה שאומרת זאת."
     elif watermark and detector_suspects:
@@ -152,6 +162,7 @@ def decide(results: dict) -> Verdict:
         color, headline = GREEN, "לא מצאנו סימנים לזיוף."
     else:
         color, headline = YELLOW, "לא בטוח. לא מצאנו ראיות חזקות לכאן או לכאן."
+        no_evidence = True
 
     if color == RED and scam:
         headline = "כנראה מזויף, ונראה כמו ניסיון הונאה."
@@ -171,4 +182,4 @@ def decide(results: dict) -> Verdict:
         reasons = [first] + [r for r in reasons if r != first][:2]
 
     return Verdict(color=color, headline=headline,
-                   reasons=reasons, actions=_actions(color, scam))
+                   reasons=reasons, actions=_actions(color, scam, no_evidence and color == YELLOW))
