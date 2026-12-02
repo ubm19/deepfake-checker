@@ -7,7 +7,9 @@ yt-dlp
 onnxruntime
 huggingface_hub
 pillow
+# המנוע המתמטי והמוח (checker/check_motion.py, check_color.py, check_voice.py, brain.py)
+numpy
 # קריאת טקסט בתמונות (סימן מים של כלי AI). המודלים בתוך החבילה, בלי הורדה. Apache-2.0
 rapidocr
-# הגלאי המקומי Smaug (חבילות כבדות: torch, transformers). מופרד לקובץ משלו כדי שיהיה ברור מה שייך למה.
--r requirements-smaug.txt
+# הגלאי המקומי Smaug כבר לא באפליקציה (המוח החליף אותו, PR #38), ולכן torch לא מותקן כאן.
+# הוא נמדד רק ב-benchmark, שמתקין גם את requirements-smaug.txt.

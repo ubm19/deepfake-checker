@@ -37,7 +37,8 @@ jobs:
           path: ~/.cache/huggingface
           key: hf-models-${{ hashFiles('checker/detectors/*.py') }}
       - name: Python packages
-        run: pip install -q -r requirements.txt curl_cffi  # בדיוק מה שהאפליקציה מתקינה
+        # מה שהאפליקציה מתקינה, ועוד Smaug (ניסיוני, רק כדי להשוות אותו למוח)
+        run: pip install -q -r requirements.txt -r requirements-smaug.txt curl_cffi
       - name: Run the test videos
         env:
           SHARD: ${{ matrix.shard }}/6

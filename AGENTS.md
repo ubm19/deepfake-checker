@@ -40,7 +40,9 @@ so keep changes small, readable and well commented.
   score themselves (the brain needs their numbers); the brain (`pipeline.AFTER`) is regular: alone
   it can only make a video yellow (`judge.BRAIN` = 0.8), red only next to a visible watermark. `smaug` (moved out of the judge in
   December 2026: the brain caught more fakes in the clean rounds 5-6, 11 of 18 vs 6 of 18, without a
-  900 MB model), `detectra`, `tropa`, `voiceguard` and `noise` are experimental.
+  900 MB model), `detectra`, `tropa`, `voiceguard` and `noise` are experimental. The app does not
+  install torch: `requirements.txt` has no Smaug packages; the benchmark and the Colab notebook also
+  install `requirements-smaug.txt` to keep comparing Smaug with the brain (`tests/test_requirements.py`).
 - `check_fingerprint.py` (regular, no model): hints from the file itself (ffprobe): an exact
   generator length (4, 5, 6, 8, 10, 12, 15 s), 24 fps, an AI tool name in the tags. No hint = None.
   Validated on new videos before it reached the judge (9 of 20 fakes, 0 of 26 real); on test set 3

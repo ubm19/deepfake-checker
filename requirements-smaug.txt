@@ -1,5 +1,6 @@
 # חבילות לגלאי המקומי Smaug (checker/detectors/smaug.py). הן כבדות (torch), ולכן בקובץ נפרד.
-# requirements.txt כולל את הקובץ הזה, אז אין צורך להתקין אותו בנפרד.
+# האפליקציה לא מתקינה אותן (Smaug ניסיוני מאז PR #38). רק ה-benchmark והקולאב מתקינים אותן, כדי
+# להמשיך להשוות בין Smaug לבין המוח: pip install -r requirements.txt -r requirements-smaug.txt
 # torch בגרסה למעבד רגיל (בלי GPU), קטנה בהרבה. אם torch כבר מותקן (למשל בקולאב), לא מתקינים שוב.
 --extra-index-url https://download.pytorch.org/whl/cpu
 # הגרסאות נעולות לאלה שהמודל נשמר איתן (config_sentence_transformers.json במודל).
