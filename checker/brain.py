@@ -244,7 +244,8 @@ def check(results: dict, path: str = WEIGHTS_PATH) -> CheckResult:
         return CheckResult("brain", None, 0.0, ["המוח לא הצליח לחשב הפעם."],
                            error=f"{type(exc).__name__}: {exc}"[:300])
     top = parts[0][0] if parts else ""
-    reason = f"המוח (נוסחה שלנו, בלי מודל) נותן {round(score * 100)}% שזה AI. הכי השפיע: {top}."
+    reason = (f"הניתוח המתמטי שלנו (נוסחה, בלי בינה מלאכותית) נותן {round(score * 100)}% שזה AI. "
+              f"הכי השפיע: {top}.")
     return CheckResult("brain", score, 0.3, [reason],
                        details={"top": [(label, round(v, 3)) for label, v in parts[:3]],
                                 "measured": measured})

@@ -19,7 +19,7 @@ from collections import defaultdict
 
 from checker import detectors
 from checker.fetch import FetchError
-from checker.pipeline import AFTER, EXPERIMENTAL, HEAVY, analyze, analyze_url
+from checker.pipeline import AFTER, AFTER_EXPERIMENTAL, EXPERIMENTAL, HEAVY, analyze, analyze_url
 
 LABELS = os.path.join("tests", "labels.csv")
 VIDEOS = os.path.join("tests", "videos")
@@ -328,8 +328,9 @@ def compare_timings(out_rows: list) -> list:
             continue
         totals.append(total)
         heavy = sum(v for n, v in timings.items() if n in HEAVY)
-        light = max((v for n, v in timings.items() if n not in HEAVY and n not in AFTER), default=0.0)
-        after = sum(v for n, v in timings.items() if n in AFTER)
+        summaries = set(AFTER) | set(AFTER_EXPERIMENTAL)  # הבדיקות המסכמות רצות אחרי כל השאר
+        light = max((v for n, v in timings.items() if n not in HEAVY and n not in summaries), default=0.0)
+        after = sum(v for n, v in timings.items() if n in summaries)
         overhead.append(max(0.0, total - max(heavy, light) - after))
     if not totals:
         return []
@@ -416,7 +417,7 @@ def main():
     # כל הבדיקות הניסיוניות. מה שלא מותקן מחזיר "not installed" ולא מודפס בכל שורה.
     # (כולל המוח. שימו לב: הוא אומן על הסרטונים האלה עצמם, אז הציון שלו כאן אופטימי מדי.
     # הציון ההוגן שלו מודפס ב-train_brain.py, בשיטת "השאר-אחד-בחוץ".)
-    os.environ.setdefault("EXPERIMENTAL_CHECKS", ",".join(list(EXPERIMENTAL) + list(AFTER)))
+    os.environ.setdefault("EXPERIMENTAL_CHECKS", ",".join(list(EXPERIMENTAL) + list(AFTER_EXPERIMENTAL)))
     for name in detectors.DETECTORS:
         missing = detectors.missing_packages(name)
         status = "פעיל" if not missing else "לא מותקן (חסר: " + ", ".join(missing) + ")"

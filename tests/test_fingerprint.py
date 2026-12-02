@@ -140,12 +140,12 @@ def test_length_hint_blocks_green_with_its_reason():
 
 
 def test_fingerprint_is_never_red():
-    """גם הרמז הכי חזק (שם של כלי AI בקובץ), ואפילו יחד עם גלאי מקומי שחושד, נשאר צהוב."""
+    """גם הרמז הכי חזק (שם של כלי AI בקובץ), ואפילו יחד עם המוח שחושד, נשאר צהוב."""
     strong = CheckResult("fingerprint", fp.TOOL_TAG_SCORE, 0.6, ["שם של כלי AI בקובץ"])
     assert decide({**_base(), "fingerprint": strong}).color == "צהוב"
-    with_smaug = {**_base(image=0.3), "fingerprint": strong,
-                  "smaug": CheckResult("smaug", 0.99, 0.5, ["גלאי מקומי"])}
-    assert decide(with_smaug).color == "צהוב"
+    with_brain = {**_base(image=0.3), "fingerprint": strong,
+                  "brain": CheckResult("brain", 0.99, 0.3, ["הניתוח המתמטי שלנו"])}
+    assert decide(with_brain).color == "צהוב"
 
 
 def test_no_hint_changes_nothing():

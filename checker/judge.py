@@ -15,14 +15,21 @@ MEDIUM = 0.5  # מעל זה: חשד
 SCAM = 0.6  # ציון תוכן שממנו מדליקים צהוב
 LOW = 0.2  # מתחת לזה: אין סימנים
 
-# הגלאי המקומי (Smaug, ראו checker/check_local.py): מעל הסף הזה הסרטון לפחות צהוב "חשוד".
-# הוא אף פעם לא מדליק אדום לבד. נמדד על 58 סרטונים (PR #8): מעל 90% הוא תפס 13 מתוך 26
-# זיופים, אבל סימן גם 2 מתוך 32 סרטונים אמיתיים. זה מספיק כדי למנוע ירוק, לא כדי להאשים.
-LOCAL = 0.9
+# המוח (checker/brain.py, נוסחה שלנו בלי מודל): מעל הסף הזה הסרטון לפחות צהוב "חשוד".
+# לבד הוא אף פעם לא מדליק אדום (רק יחד עם סימן מים, ראו WATERMARK). הוא החליף את Smaug
+# (מודל של 900MB), כי
+# בסבבים 5 ו-6, כשכל סבב נבדק במוח שננעל לפניו, הוא תפס יותר זיופים:
+#   המוח מעל 80%: 11 מתוך 18 זיופים, ו-1 מתוך 25 אמיתיים.
+#   Smaug מעל 90%: 6 מתוך 18 זיופים, ו-0 מתוך 25 אמיתיים.
+# בסבבים 1 עד 7 Smaug סימן 7 מתוך 120 סרטונים אמיתיים (גם קטע אמיתי של חדשות 12).
+# זה מספיק כדי למנוע ירוק ולבקש לבדוק, לא כדי להאשים.
+BRAIN = 0.8
 
 # סימן מים גלוי של כלי AI (check_watermark, נותן 0.95 כשהוא מוצא). נמדד על 59 סרטונים:
 # נמצא ב-7 מתוך 26 זיופים, ו-0 מתוך 33 סרטונים אמיתיים. לבד: לפחות צהוב "חשוד".
-# יחד עם עוד גלאי שחושד (Smaug מעל LOCAL, או Sightengine מעל MEDIUM): אדום.
+# יחד עם עוד גלאי שחושד (המוח מעל BRAIN, או Sightengine מעל MEDIUM): אדום. סימן המים הוא קריאת
+# טקסט בתמונה, והמוח לא משתמש בו, אז אלה שני סימנים שונים. (עד דצמבר 2026 Smaug היה כאן במקום
+# המוח.) בכל 7 הסבבים סימן מים נמצא ב-7 זיופים ובאף סרטון אמיתי.
 # ככה אדום תמיד דורש שני סימנים שונים. במדידה: 4 זיופים, 0 סרטונים אמיתיים.
 WATERMARK = 0.9
 
@@ -125,16 +132,16 @@ def decide(results: dict) -> Verdict:
     img = _score(results, "image")
     aud = _score(results, "audio")
     con = _score(results, "content")
-    loc = _score(results, "smaug")
+    brn = _score(results, "brain")
     wm = _score(results, "watermark")
     fp = _score(results, "fingerprint")
     scam = con is not None and con >= SCAM
     source = results.get("source")
     old_post = bool(source and source.details.get("old_post"))
     ai_label = src is not None and src >= SCAM
-    local_suspects = loc is not None and loc >= LOCAL  # רק צהוב, לא אדום (ראו LOCAL למעלה)
+    brain_suspects = brn is not None and brn >= BRAIN  # רק צהוב, לא אדום (ראו BRAIN למעלה)
     watermark = wm is not None and wm >= WATERMARK
-    detector_suspects = local_suspects or (img is not None and img >= MEDIUM)
+    detector_suspects = brain_suspects or (img is not None and img >= MEDIUM)
     file_hint = fp is not None and fp >= FINGERPRINT  # לבד רק צהוב (ראו FINGERPRINT למעלה)
     platform_label = bool(source and source.details.get("platform_ai_flags"))  # תווית של טיקטוק
 
@@ -151,13 +158,16 @@ def decide(results: dict) -> Verdict:
     elif watermark:
         color, headline = YELLOW, "חשוד: בסרטון מופיע סימן מים של כלי ליצירת סרטונים ב-AI."
     elif ((img is not None and img >= MEDIUM) or (aud is not None and aud >= MEDIUM)
-          or scam or local_suspects):
+          or scam):
         color, headline = YELLOW, "חשוד. כדאי לבדוק לפני שמאמינים או מעבירים הלאה."
     elif ai_label:
         color, headline = YELLOW, "הסרטון מסומן כ-AI בפוסט עצמו."  # תגית #ai או תווית של הפלטפורמה
     elif file_hint:
         color, headline = YELLOW, "חשוד: בפרטים הטכניים של הקובץ יש סימן שמתאים לכלי AI."
         lead = results["fingerprint"].reasons[:1]  # ההסבר (למשל "באורך 10 שניות בדיוק") יופיע ראשון
+    elif brain_suspects:
+        color, headline = YELLOW, "חשוד: הניתוח המתמטי שלנו מצא סימנים שמתאימים ל-AI."
+        lead = results["brain"].reasons[:1]
     elif img is not None and img < LOW and (aud is None or aud < MEDIUM) and (con is None or con < 0.4):
         color, headline = GREEN, "לא מצאנו סימנים לזיוף."
     else:

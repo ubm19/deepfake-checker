@@ -158,7 +158,7 @@ def write_model(tmp_path):
 def test_check_gives_a_score_and_the_top_reason(tmp_path):
     res = brain.check(_measured_results(), path=write_model(tmp_path))
     assert res.error is None and 0.0 <= res.fake_score <= 1.0
-    assert res.reasons[0].startswith("המוח") and "הכי השפיע" in res.reasons[0]
+    assert res.reasons[0].startswith("הניתוח המתמטי שלנו") and "הכי השפיע" in res.reasons[0]
     assert res.details["measured"] == len(brain.FEATURES)
 
 
@@ -290,7 +290,8 @@ def test_train_brain_reads_results_csv_and_reports(tmp_path, capsys, monkeypatch
     assert "לא שומרים" in capsys.readouterr().out
 
 
-def test_brain_runs_after_the_other_checks_only_when_asked(tmp_path, monkeypatch):
+def test_brain_always_runs_after_the_other_checks_and_the_judge_sees_it(tmp_path, monkeypatch):
+    """המוח רץ תמיד (גם באפליקציה), והשופט רואה אותו. המתחרים שלו רק כשמבקשים, והשופט לא רואה אותם."""
     seen = {}
 
     def fake_brain(results):
@@ -302,16 +303,25 @@ def test_brain_runs_after_the_other_checks_only_when_asked(tmp_path, monkeypatch
     monkeypatch.setattr(pipeline, "decide", lambda results: sorted(results))
     monkeypatch.setattr(pipeline, "CHECKS", {"image": lambda m: CheckResult("image", 0.1)})
     monkeypatch.setattr(pipeline, "AFTER", {"brain": fake_brain})
+    monkeypatch.setattr(pipeline, "AFTER_EXPERIMENTAL",
+                        {"brain_small": lambda results: CheckResult("brain_small", 0.4)})
 
     monkeypatch.delenv("EXPERIMENTAL_CHECKS", raising=False)
     verdict, results = pipeline.analyze("x.mp4")
-    assert "brain" not in results
-
-    monkeypatch.setenv("EXPERIMENTAL_CHECKS", "brain")
-    verdict, results = pipeline.analyze("x.mp4")
-    assert results["brain"].fake_score == 0.5
+    assert results["brain"].fake_score == 0.5 and "brain_small" not in results
     assert "image" in seen  # המוח קיבל את התוצאות של שאר הבדיקות
-    assert verdict == ["image"]  # השופט לא רואה את המוח
+    assert verdict == ["brain", "image"]  # השופט רואה את המוח
+
+    monkeypatch.setenv("EXPERIMENTAL_CHECKS", "brain_small")
+    verdict, results = pipeline.analyze("x.mp4")
+    assert results["brain_small"].fake_score == 0.4
+    assert verdict == ["brain", "image"]  # אבל לא את המתחרים שלו
+
+
+def test_brain_is_regular_and_smaug_is_experimental():
+    assert "brain" in pipeline.AFTER and "smaug" in pipeline.EXPERIMENTAL and "smaug" not in pipeline.CHECKS
+    # המוח צריך את המספרים של המנוע המתמטי, אז הם רצים תמיד
+    assert {"motion", "color", "voice", "fingerprint", "source"} <= set(pipeline.CHECKS)
 
 
 def test_real_kind():
