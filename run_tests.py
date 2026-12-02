@@ -33,10 +33,12 @@ CHECK_NAMES = {"signature": "חתימה", "source": "מקור", "image": "תמו
                "audio": "קול", "content": "תוכן", "detectra": "Detectra", "smaug": "Smaug",
                "watermark": "סימן מים", "tropa": "קול Tropa", "voiceguard": "קול VoiceGuard",
                "fingerprint": "טביעת אצבע", "motion": "תנועה", "color": "צבע",
-               "brain": "המוח", "voice": "קול מתמטי"}
+               "brain": "המוח", "brain_small": "המוח הקטן", "voice": "קול מתמטי"}
 
 # הגלאים שמשווים ביניהם בסוף ההרצה (Sightengine וגם הגלאים המקומיים)
-DETECTOR_NAMES = ("image", "detectra", "smaug", "watermark", "tropa", "voiceguard", "fingerprint")
+# המוח והמוח הקטן: הם אומנו על סבבים 1 עד 4, אז רק על סבב חדש ההשוואה שלהם הוגנת.
+DETECTOR_NAMES = ("image", "detectra", "smaug", "watermark", "tropa", "voiceguard", "fingerprint",
+                  "brain", "brain_small")
 
 # בדיקות של "נמצא / לא נמצא": אם לא נמצא כלום אין ציון (אין מידע), אבל בהשוואה זה נספר "לא נתפס"
 PRESENCE_CHECKS = ("watermark", "fingerprint")

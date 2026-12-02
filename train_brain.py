@@ -14,7 +14,8 @@
    מצליח כמעט כמו עם התשובות האמיתיות, ההצלחה שלו היא מקרית. p קטן = לא מקרי.
 4. אם יש עמודה set: "קדימה בזמן". לכל סבב (SET_ORDER) מאמנים על הסבבים שלפניו ובודקים עליו,
    גם לכל קבוצת מספרים לבד (טביעת אצבע / תנועה / צבע / קול), כדי לראות מי באמת תורם.
-5. המשקלים. בסוף הוא שומר אותם ב-checker/brain_weights.json (אלא אם ביקשו --dry).
+5. המשקלים. בסוף הוא שומר אותם ב-checker/brain_weights.json (אלא אם ביקשו --dry),
+   וגם את המשקלים של "המוח הקטן" (רק brain.STABLE) ב-checker/brain_weights_small.json.
 """
 import csv
 import json
@@ -30,7 +31,7 @@ FAKE = "מזויף"
 BOOTSTRAP = 2000  # כמה פעמים דוגמים מחדש בשביל טווח הביטחון
 PERMUTATIONS = 100  # כמה פעמים מערבבים במבחן הערבוב
 # סבבי הבדיקה (עמודה set ב-tests/brain_data.csv), לפי הסדר שבו נאספו. סבב חדש מוסיפים בסוף.
-SET_ORDER = ("discovery", "validation", "set3")
+SET_ORDER = ("discovery", "validation", "set3", "set4")
 
 
 def values_from_row(row: dict) -> dict:
@@ -126,6 +127,8 @@ GROUPS = {
     "המנוע המתמטי (תנועה + צבע + קול)": [n for n, _l, _h in brain.FEATURES
                                           if n.split("_")[0] in ("motion", "color", "voice")],
     "הכול": [n for n, _l, _h in brain.FEATURES],
+    # שימו לב: את הקבוצה הזו בחרנו אחרי שראינו את כל ארבעת הסבבים. לכן רק סבב 5 הוא מבחן הוגן שלה
+    "יציבים (המוח הקטן)": list(brain.STABLE),
 }
 
 
@@ -169,13 +172,21 @@ def main(argv: list) -> None:
         control = " (משתנה בקרה, לא משפיע על הציון)" if name in model["controls"] else ""
         print(f"   {weight:+.2f}  {brain.SPEC[name][0]}{control}")
 
+    small = brain.train(rows, labels, names=list(brain.STABLE))
+    print("\nהמוח הקטן (רק המספרים היציבים):")
+    for name, weight in sorted(zip(small["features"], small["weights"]), key=lambda t: -abs(t[1])):
+        if name not in small["controls"]:
+            print(f"   {weight:+.2f}  {brain.SPEC[name][0]}")
+
     if dry:
         print("\n--dry: לא שומרים משקלים.")
         return
-    model.update({"trained_on": len(rows), "fakes": sum(labels), "date": date.today().isoformat()})
-    with open(brain.WEIGHTS_PATH, "w", encoding="utf-8") as fh:
-        json.dump(model, fh, ensure_ascii=False, indent=1)
-    print(f"\nהמשקלים נשמרו ב-{brain.WEIGHTS_PATH}")
+    stamp = {"trained_on": len(rows), "fakes": sum(labels), "date": date.today().isoformat()}
+    for path, m in ((brain.WEIGHTS_PATH, model), (brain.SMALL_WEIGHTS_PATH, small)):
+        m.update(stamp)
+        with open(path, "w", encoding="utf-8") as fh:
+            json.dump(m, fh, ensure_ascii=False, indent=1)
+        print(f"המשקלים נשמרו ב-{path}")
 
 
 if __name__ == "__main__":
