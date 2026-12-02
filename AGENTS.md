@@ -42,7 +42,7 @@ so keep changes small, readable and well commented.
   Validated on new videos before it reached the judge (9 of 20 fakes, 0 of 26 real); on test set 3
   it also flagged 3 of 18 real videos (news clips trimmed to 8 or 10 s), so it stays yellow-only.
   Test set 4: 12 of 15 fakes, 0 of 17 real; round 5: 3 of 8 fakes, 0 of 12 real. The red rule (TikTok
-  label + length) over all five test rounds: 18 of 86 fakes red, 0 of 106 real videos red.
+  label + length) over all six test rounds: 21 of 96 fakes red, 0 of 119 real videos red.
 - `check_motion.py` (experimental, "the math engine", numpy only): camera jitter (FFT phase
   correlation), volatility of frame-to-frame change, max similarity of adjacent frames. For now it only
   measures (fake_score=None); `run_tests.py` prints an AUC per number ("המנוע המתמטי").
@@ -76,7 +76,10 @@ so keep changes small, readable and well commented.
   standardized numbers that were on the same side in all five rounds (AI looks "too clean": less
   flicker, burnt light and boiling, a steeper spectrum, more digital silence and frame similarity),
   each with a fixed direction (equal weights, Dawes' "improper linear model"). All three brains were
-  retrained on rounds 1-5 and must not be retrained before round 6 is measured.
+  retrained on rounds 1-5 and must not be retrained before round 6 is measured. Round 6 (23 videos):
+  full brain AUC 0.97, small 0.80, cleanliness index 0.58 (failed). Over both clean rounds (5 and 6,
+  each scored by brains frozen before it): full 0.90, small 0.79. So the full brain wins; the
+  cleanliness index did not hold.
 - `check_watermark.py`: OCR with rapidocr for visible AI-tool watermarks such as "Sora", "Veo", "KlingAI"
   (nothing found = no information). Experimental: `checker/audio_detectors/` (local AI-voice
   detectors, same interface as `checker/detectors/` but `score(audio) -> float`), run through
@@ -97,7 +100,8 @@ that saves its raw numbers, gets measured with `run_tests.py`, and only then get
 A number counts only if it holds in **every** test round: `tests/labels.csv` has a `round` column
 (the collection round, 1, 2, 3, ...; new videos get the next number, at the end of the file), and
 `run_tests.py` prints the AUC of every math number per round and marks the ones that hold with ✓.
-As of round 5 only one does: digital silence in the voice (0.63, 0.56, 0.63, 0.78, 0.56).
+As of round 6 none does: digital silence held for five rounds (0.63, 0.56, 0.63, 0.78, 0.56) and then
+flipped (0.40). Single math numbers are weak and unstable; only combinations (the brain) hold up.
 The existing models and Sightengine stay until our own checks beat them on the numbers.
 
 ## Hard rules
