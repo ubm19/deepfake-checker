@@ -75,9 +75,17 @@ def test_length_far_from_round_number_is_not_a_hint():
 
 
 def test_length_and_24_fps_together():
-    res = fp.check(media(probe(duration="10.0", fps="24000/1001")))
-    assert res.details["hints"] == ["length:10", "fps24:23.976"]
+    res = fp.check(media(probe(duration="10.0", fps="24/1")))
+    assert res.details["hints"] == ["length:10", "fps24:24.0"]
     assert res.fake_score == fp.TWO_HINTS_SCORE
+
+
+def test_tv_rate_23_976_is_not_a_hint():
+    """23.976 הוא הקצב של שידורי טלוויזיה, וגם סרטונים אמיתיים משתמשים בו. רק 24 בדיוק הוא רמז."""
+    assert fp.find_hints({"fps": 23.976}) == []
+    assert fp.find_hints({"fps": 24.0}) == [("fps24", 24.0)]
+    res = fp.check(media(probe(duration="10.0", fps="24000/1001")))
+    assert res.details["hints"] == ["length:10"] and res.fake_score == fp.LENGTH_SCORE
 
 
 def test_60_fps_is_not_a_hint():
