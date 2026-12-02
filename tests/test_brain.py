@@ -312,3 +312,26 @@ def test_brain_runs_after_the_other_checks_only_when_asked(tmp_path, monkeypatch
     assert results["brain"].fake_score == 0.5
     assert "image" in seen  # המוח קיבל את התוצאות של שאר הבדיקות
     assert verdict == ["image"]  # השופט לא רואה את המוח
+
+
+def test_real_kind():
+    assert train_brain.real_kind("אמיתי", "מישהו אמר שזה זיוף. נטען בטעות שזה AI") == "אמיתי שנטען בטעות שהוא AI"
+    assert train_brain.real_kind("אמיתי, הקשר שקרי", "סרטון ישן") == "אמיתי בהקשר שקרי"
+    assert train_brain.real_kind("אמיתי", "צילום טלפון") == "אמיתי (מקורי)"
+
+
+def test_by_real_kind_report(tmp_path):
+    labels_csv = tmp_path / "labels.csv"
+    labels_csv.write_text("url,expected,note\n"
+                          "f1,מזויף,\nf2,מזויף,\n"
+                          "r1,אמיתי,צילום\n"
+                          "r2,אמיתי,ראש העיר אמר שזה מזויף. נטען בטעות שזה AI\n"
+                          'r3,"אמיתי, הקשר שקרי",סרטון ישן\n', encoding="utf-8")
+    scores = [0.9, 0.8, 0.1, 0.85, 0.2]
+    labels = [1, 1, 0, 0, 0]
+    lines = train_brain.by_real_kind(scores, labels, ["f1", "f2", "r1", "r2", "r3"], str(labels_csv))
+    text = "\n".join(lines)
+    # הסרטון "שנטען שהוא AI" קיבל 85%: המוח טועה בדיוק כמו האנשים. את זה הדוח חייב להראות
+    assert "אמיתי שנטען בטעות שהוא AI: 1 סרטונים | AUC מול הזיופים 0.50 | קיבלו 50% ומעלה: 1 | 70% ומעלה: 1" in text
+    assert "אמיתי (מקורי): 1 סרטונים | AUC מול הזיופים 1.00" in text
+    assert train_brain.by_real_kind(scores, labels, ["f1"] * 5, str(tmp_path / "missing.csv")) == []
