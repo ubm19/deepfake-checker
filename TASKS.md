@@ -316,3 +316,13 @@ In checker/fetch.py friendly_error(), recognize this (and HTTP 429 "Too Many Req
 blocking our server, and suggest a link to the same video from another site or uploading the file.
 Tests with sample yt-dlp error texts, no network.
 ```
+
+## משימה 32: הודעת שגיאה בעברית באפליקציה ✅
+
+```
+Read AGENTS.md first. When a check fails unexpectedly, app.py shows the user the raw exception text
+(usually English, sometimes with a server file path). Add checker/report.py error_markdown(exc):
+FetchError is shown as is (already Hebrew), a missing uploaded file asks to upload again, anything
+else gets one plain Hebrew message that says it is our fault, not a sign the video is fake.
+app.py logs the technical details. Tests without gradio, no network.
+```
