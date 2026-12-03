@@ -298,7 +298,9 @@ def test_brain_always_runs_after_the_other_checks_and_the_judge_sees_it(tmp_path
         seen.update(results)
         return CheckResult("brain", 0.5, 0.3, ["המוח"])
 
-    monkeypatch.setattr(pipeline, "prepare", lambda path: Media(video_path=path, workdir=str(tmp_path)))
+    # סרטון מדומה. צריך בו לפחות תמונה אחת: בלי תמונה ובלי קול pipeline אומר "זה לא סרטון"
+    monkeypatch.setattr(pipeline, "prepare",
+                        lambda path: Media(video_path=path, workdir=str(tmp_path), keyframes=["frame_0.jpg"]))
     monkeypatch.setattr(pipeline, "cleanup", lambda media: None)
     monkeypatch.setattr(pipeline, "decide", lambda results: sorted(results))
     monkeypatch.setattr(pipeline, "CHECKS", {"image": lambda m: CheckResult("image", 0.1)})

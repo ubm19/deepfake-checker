@@ -1,5 +1,6 @@
 """הדוח בעברית שהמשתמש רואה."""
 from .fetch import FetchError
+from .preprocess import NotAVideoError
 from .types import Verdict
 
 # ההודעות כשהבדיקה עצמה נכשלה (ולא כשהסרטון נבדק וקיבל צבע)
@@ -51,11 +52,12 @@ def to_markdown(verdict: Verdict, results: dict = None) -> str:
 def error_markdown(exc: BaseException) -> str:
     """ההודעה למשתמש כשהבדיקה נכשלה. תמיד בעברית פשוטה (חוק 2 ב-AGENTS.md).
 
-    FetchError כבר כתובה בעברית (ראו fetch.friendly_error), אז מציגים אותה כמו שהיא.
+    FetchError (ראו fetch.friendly_error) ו-NotAVideoError (ראו preprocess.NOT_A_VIDEO) כבר כתובות
+    בעברית, אז מציגים אותן כמו שהן.
     כל שגיאה אחרת היא טכנית, לרוב באנגלית, ולפעמים עם נתיב של קובץ בשרת. את הטקסט שלה
     לא מראים למשתמש: app.py כותב אותו ללוג של השרת, בשביל מי שמתקן את התקלה.
     """
-    if isinstance(exc, FetchError):
+    if isinstance(exc, (FetchError, NotAVideoError)):
         return f"⚠️ {exc}"
     if isinstance(exc, FileNotFoundError):  # למשל קובץ שהועלה ונמחק לפני שהבדיקה התחילה
         return MISSING_FILE

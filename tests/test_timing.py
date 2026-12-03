@@ -72,7 +72,9 @@ def _timed(name, log, seconds=0.05):
 
 
 def _analyze_with(monkeypatch, tmp_path, checks, heavy):
-    monkeypatch.setattr(pipeline, "prepare", lambda path: Media(video_path=path, workdir=str(tmp_path)))
+    # סרטון מדומה. צריך בו לפחות תמונה אחת: בלי תמונה ובלי קול pipeline אומר "זה לא סרטון"
+    monkeypatch.setattr(pipeline, "prepare",
+                        lambda path: Media(video_path=path, workdir=str(tmp_path), keyframes=["frame_0.jpg"]))
     monkeypatch.setattr(pipeline, "cleanup", lambda media: None)
     monkeypatch.setattr(pipeline, "decide", lambda results: sorted(results))
     monkeypatch.setattr(pipeline, "CHECKS", checks)

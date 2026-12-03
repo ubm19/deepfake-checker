@@ -8,7 +8,7 @@ from . import (brain, check_audio, check_color, check_content, check_fingerprint
                check_motion, check_noise, check_signature, check_source, check_voice, check_watermark)
 from .gallery import copy_keyframes
 from .judge import decide
-from .preprocess import cleanup, prepare
+from .preprocess import NOT_A_VIDEO, NotAVideoError, cleanup, nothing_to_check, prepare
 from .types import CheckResult
 
 CHECKS = {
@@ -110,6 +110,11 @@ def analyze(video_path: str, post: dict = None, frames_dir: str = None):
     media = prepare(video_path)
     media.post = post or {}
     try:
+        if nothing_to_check(media):
+            # בלי תמונה ובלי קול אף בדיקה לא יכולה לעבוד, והתשובה הייתה יוצאת צהוב "לא בטוח",
+            # כאילו בדקנו משהו. עדיף להגיד בפשטות שזה לא סרטון שאפשר לקרוא.
+            # (הקבצים הזמניים עדיין נמחקים, ב-finally למטה)
+            raise NotAVideoError(NOT_A_VIDEO)
         checks = active_checks()
         with ThreadPoolExecutor(max_workers=len(checks)) as pool:
             futures = {name: pool.submit(_run, name, fn, media) for name, fn in checks.items()}

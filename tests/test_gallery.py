@@ -116,7 +116,9 @@ def test_analyze_without_frames_dir_copies_nothing(tmp_path, fake_pipeline):
 
 
 def test_analyze_without_source_check_still_works(tmp_path, monkeypatch):
-    monkeypatch.setattr(pipeline, "prepare", lambda path: Media(video_path=path, workdir=str(tmp_path)))
+    # סרטון מדומה. צריך בו לפחות תמונה אחת: בלי תמונה ובלי קול pipeline אומר "זה לא סרטון"
+    monkeypatch.setattr(pipeline, "prepare",
+                        lambda path: Media(video_path=path, workdir=str(tmp_path), keyframes=["frame_0.jpg"]))
     monkeypatch.setattr(pipeline, "cleanup", lambda media: None)
     monkeypatch.setattr(pipeline, "decide", lambda results: "verdict")
     monkeypatch.setattr(pipeline, "CHECKS", {"image": lambda m: CheckResult("image", 0.1)})
