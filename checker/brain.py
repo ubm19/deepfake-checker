@@ -225,6 +225,25 @@ def load(path: str = WEIGHTS_PATH):
         return None
 
 
+def reason_text(score: float, parts: list) -> str:
+    """ההסבר למשתמש: הציון, ומה הכי דחף אותו לכיוון שלו.
+
+    parts: הפלט של contributions (ממוין לפי הגודל, עם סימן: חיובי = העלה את הציון).
+    עד משימה 35 כתבנו "הכי השפיע" על המספר הכי גדול, בלי לבדוק לאיזה כיוון הוא דחף. ב-251
+    הסרטונים שהמוח אומן עליהם, ב-42 מהם הוא דחף דווקא לכיוון ההפוך מהציון. למשל ציון 59% עם
+    "הכי השפיע: טביעת אצבע של הקובץ", כשטביעת האצבע בכלל לא מצאה רמז והורידה את הציון.
+    מי שקורא את זה חושב שטביעת האצבע מצאה סימן ל-AI.
+    עכשיו: בציון של 50% ומעלה כותבים מה הכי העלה אותו, ומתחת ל-50% מה הכי הוריד אותו.
+    אם אין אף מספר שדחף לכיוון הזה, לא כותבים כלום (במקום לכתוב משהו לא נכון).
+    """
+    text = f"הניתוח המתמטי שלנו (נוסחה, בלי בינה מלאכותית) נותן {round(score * 100)}% שזה AI."
+    up = score >= 0.5
+    same_side = [label for label, value in parts if (value > 0 if up else value < 0)]
+    if same_side:  # הרשימה ממוינת לפי הגודל, אז הראשון הוא החזק ביותר בכיוון הזה
+        text += f" מה שהכי {'העלה' if up else 'הוריד'} את הציון: {same_side[0]}."
+    return text
+
+
 def check(results: dict, path: str = WEIGHTS_PATH) -> CheckResult:
     """בדיקה "מסכמת": מקבלת את התוצאות של כל הבדיקות האחרות (לא את הסרטון) ומחזירה ציון."""
     if np is None:
@@ -243,9 +262,7 @@ def check(results: dict, path: str = WEIGHTS_PATH) -> CheckResult:
     except Exception as exc:  # חוק 1: בדיקה אף פעם לא זורקת שגיאה החוצה
         return CheckResult("brain", None, 0.0, ["המוח לא הצליח לחשב הפעם."],
                            error=f"{type(exc).__name__}: {exc}"[:300])
-    top = parts[0][0] if parts else ""
-    reason = (f"הניתוח המתמטי שלנו (נוסחה, בלי בינה מלאכותית) נותן {round(score * 100)}% שזה AI. "
-              f"הכי השפיע: {top}.")
+    reason = reason_text(score, parts)
     return CheckResult("brain", score, 0.3, [reason],
                        details={"top": [(label, round(v, 3)) for label, v in parts[:3]],
                                 "measured": measured})

@@ -346,3 +346,14 @@ When the format has no duration but there is a video stream, read the last video
 with ffprobe (no decoding, fast) and use it. Files that have a duration are unchanged. Tests: parse
 mocked ffprobe output; with ffmpeg, a generated 3 s clip without a duration gets all keyframes.
 ```
+
+## משימה 35: ההסבר של המוח מציין מה דחף את הציון לכיוון שלו ✅
+
+```
+Read AGENTS.md first. The brain's reason says "הכי השפיע: X" for the number with the largest
+absolute contribution, whatever its sign. On the 251 training videos, in 42 of them X pushed the
+score the other way (e.g. 59% with "file fingerprint", although the fingerprint found no hint and
+lowered the score). Name the largest contribution on the score's side instead: at 50% or more what
+raised the score most, below 50% what lowered it most; if there is none, say nothing. Text only:
+no change to scores, weights, colors or the judge. Tests, including all rows of brain_data.csv.
+```
