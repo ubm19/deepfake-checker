@@ -33,6 +33,26 @@ def _run(cmd):
     return subprocess.run(cmd, capture_output=True, text=True)
 
 
+def duration_from_packets(video_path: str):
+    """האורך לפי חותמות הזמן של התמונה, כשבקובץ עצמו לא כתוב אורך. מחזיר שניות, או None.
+
+    הקלטות מהדפדפן (MediaRecorder, קבצי WebM) נשמרות בלי אורך. בלי אורך לא לקחנו מהן אף תמונת
+    מפתח, ובלי קול הן אפילו קיבלו "זה לא סרטון". כאן ffprobe קורא רק את חותמות הזמן של המנות
+    (packets), בלי לפענח את התמונה, ולכן זה מהיר: פחות מעשירית שנייה גם לסרטון של 90 שניות.
+    חותמת הזמן האחרונה היא תחילת התמונה האחרונה, כלומר קצת פחות מהאורך המלא. זה בסדר: תמונות
+    המפתח נלקחות לפני הסוף, אז אף פעם לא נבקש תמונה שאחרי סוף הסרטון.
+    """
+    probe = _run(["ffprobe", "-v", "error", "-select_streams", "v:0",
+                  "-show_entries", "packet=pts_time", "-of", "csv=p=0", video_path])
+    last = 0.0
+    for line in (probe.stdout or "").splitlines():
+        try:
+            last = max(last, float(line.split(",")[0]))  # לפעמים יש פסיק בסוף השורה
+        except ValueError:
+            pass  # שורה ריקה או "N/A"
+    return last or None  # תמונה בודדת (חותמת 0) = אין אורך
+
+
 def prepare(video_path: str, n_frames: int = DEFAULT_FRAMES) -> Media:
     """מחזיר Media עם תמונות מפתח וקובץ קול בתיקייה זמנית."""
     if not shutil.which("ffmpeg") or not shutil.which("ffprobe"):
@@ -56,6 +76,9 @@ def prepare(video_path: str, n_frames: int = DEFAULT_FRAMES) -> Media:
         duration = float(metadata.get("format", {}).get("duration") or 0) or None
     except (TypeError, ValueError):
         pass
+    has_video = any(s.get("codec_type") == "video" for s in metadata.get("streams") or [])
+    if duration is None and has_video:
+        duration = duration_from_packets(video_path)  # למשל הקלטה מהדפדפן, שנשמרה בלי אורך
 
     # תמונות מפתח במרווחים שווים לאורך הסרטון (או 90 השניות הראשונות)
     keyframes = []

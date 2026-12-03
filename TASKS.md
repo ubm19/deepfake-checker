@@ -336,3 +336,13 @@ something was checked. In pipeline.analyze, stop before the checks and raise Not
 plain Hebrew message (preprocess.NOT_A_VIDEO); keep cleanup. Show it as is in app.py and
 report.error_markdown. A file with sound but no picture is still checked. Tests without videos.
 ```
+
+## משימה 34: סרטון בלי אורך כתוב (הקלטה מהדפדפן) ✅
+
+```
+Read AGENTS.md first. Browser recordings (MediaRecorder WebM) have no duration in the file, so
+preprocess.prepare took no keyframes; since task 33 a silent one was even called "not a video".
+When the format has no duration but there is a video stream, read the last video packet timestamp
+with ffprobe (no decoding, fast) and use it. Files that have a duration are unchanged. Tests: parse
+mocked ffprobe output; with ffmpeg, a generated 3 s clip without a duration gets all keyframes.
+```
