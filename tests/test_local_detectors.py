@@ -131,7 +131,9 @@ def test_judge_never_sees_experimental_checks(tmp_path, monkeypatch):
         seen.update(results)
         return "verdict"
 
-    monkeypatch.setattr(pipeline, "prepare", lambda path: Media(video_path=path, workdir=str(tmp_path)))
+    # סרטון מדומה. צריך בו לפחות תמונה אחת: בלי תמונה ובלי קול pipeline אומר "זה לא סרטון"
+    monkeypatch.setattr(pipeline, "prepare",
+                        lambda path: Media(video_path=path, workdir=str(tmp_path), keyframes=["frame_0.jpg"]))
     monkeypatch.setattr(pipeline, "cleanup", lambda media: None)
     monkeypatch.setattr(pipeline, "decide", fake_decide)
     monkeypatch.setattr(pipeline, "CHECKS", {"image": lambda m: CheckResult("image", 0.1)})

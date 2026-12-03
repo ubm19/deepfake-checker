@@ -12,6 +12,7 @@ from checker import gallery
 from checker.check_source import LENS_URL, TINEYE_URL
 from checker.fetch import FetchError
 from checker.pipeline import analyze, analyze_url
+from checker.preprocess import NotAVideoError
 from checker.report import error_markdown, to_markdown
 
 logger = logging.getLogger("deepfake-checker")
@@ -46,7 +47,7 @@ def _report(url, video_path, frames_dir):
             verdict, results = analyze(video_path, frames_dir=frames_dir)
         else:
             return "הדביקו קישור לסרטון ולחצו **בדוק**."
-    except FetchError as exc:  # ההורדה נכשלה: ההודעה כבר בעברית, ואין מה לכתוב ללוג
+    except (FetchError, NotAVideoError) as exc:  # ההורדה נכשלה, או שזה לא סרטון: ההודעה כבר בעברית
         return error_markdown(exc)
     except Exception as exc:
         # תקלה לא צפויה. הפרטים הטכניים (השגיאה ושורת הקוד שנכשלה) נכתבים ללוג של השרת:

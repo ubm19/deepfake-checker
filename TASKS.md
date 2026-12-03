@@ -326,3 +326,13 @@ FetchError is shown as is (already Hebrew), a missing uploaded file asks to uplo
 else gets one plain Hebrew message that says it is our fault, not a sign the video is fake.
 app.py logs the technical details. Tests without gradio, no network.
 ```
+
+## משימה 33: קובץ שהוא לא סרטון מקבל הודעה ברורה ✅
+
+```
+Read AGENTS.md first. A file with nothing to check (a text file, PDF, single image or a cut-off
+video gives no keyframes and no audio) still runs all checks and gets a yellow "not sure", as if
+something was checked. In pipeline.analyze, stop before the checks and raise NotAVideoError with a
+plain Hebrew message (preprocess.NOT_A_VIDEO); keep cleanup. Show it as is in app.py and
+report.error_markdown. A file with sound but no picture is still checked. Tests without videos.
+```
