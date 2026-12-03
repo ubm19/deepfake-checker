@@ -28,11 +28,27 @@ def is_url(text: str) -> bool:
     return parsed.scheme in ("http", "https") and bool(parsed.netloc)
 
 
+def blocked_message(site: str) -> str:
+    """ההודעה כשהאתר חוסם את השרת שלנו (ולא בגלל הסרטון עצמו).
+
+    הסרטון לא פרטי ולא נמחק, ולכן אין טעם לנסות שוב את אותו קישור. מה שעוזר: קישור לאותו
+    סרטון מאתר אחר, או להעלות את הקובץ (למשל סרטון שקיבלו בוואטסאפ ושמור בטלפון).
+    """
+    return (f"{site} חוסם כרגע הורדות מהשרת שלנו, ולכן לא הצלחנו להוריד את הסרטון. "
+            "נסו קישור לאותו סרטון מטיקטוק, מ-X או מפייסבוק. "
+            "אם הסרטון שמור אצלכם (למשל קיבלתם אותו בוואטסאפ), אפשר להעלות אותו כקובץ "
+            "ב\"או: העלאת קובץ סרטון\".")
+
+
 def friendly_error(message: str) -> str:
     """מתרגם שגיאה טכנית של yt-dlp להסבר קצר בעברית."""
     m = (message or "").lower()
     if "no video could be found" in m:
         return "לא מצאנו סרטון בפוסט הזה (אולי הוא נמחק, או שצריך להתחבר כדי לראות אותו)."
+    # יוטיוב מבקש מהשרת "Sign in to confirm you're not a bot". זו חסימה של השרת, לא סרטון פרטי,
+    # ולכן הבדיקה הזו באה לפני הבדיקה של "sign in" למטה. גם 429 (יותר מדי בקשות) הוא חסימה כזו.
+    if "not a bot" in m or "too many requests" in m or "http error 429" in m:
+        return blocked_message("יוטיוב" if "youtube" in m else "האתר")
     if any(w in m for w in ("sign in", "login", "log in", "cookies", "private", "authentication")):
         return ("האתר דורש התחברות או שהסרטון פרטי, ולכן לא הצלחנו להוריד אותו. "
                 "נסו קישור אחר לאותו סרטון (למשל מטיקטוק או מ-X).")

@@ -306,3 +306,13 @@ Read AGENTS.md first. Find new fact-checked videos for test round 8 (AI fakes, r
 context, real videos people wrongly called AI, Hebrew news clips), add them to tests/labels.csv with
 round=8, run the benchmark on round 8 only and compare the frozen brains with Smaug.
 ```
+
+## משימה 31: הודעה ברורה כשיוטיוב חוסם את השרת ✅
+
+```
+Read AGENTS.md first. When YouTube answers "Sign in to confirm you're not a bot" (it now blocks
+servers, see round 8), the app wrongly tells the user the video is private or needs a login.
+In checker/fetch.py friendly_error(), recognize this (and HTTP 429 "Too Many Requests") as the site
+blocking our server, and suggest a link to the same video from another site or uploading the file.
+Tests with sample yt-dlp error texts, no network.
+```
