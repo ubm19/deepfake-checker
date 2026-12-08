@@ -11,6 +11,7 @@ from .gallery import copy_keyframes
 from .judge import decide
 from .preprocess import NOT_A_VIDEO, NotAVideoError, cleanup, nothing_to_check, prepare
 from .types import CheckResult
+from . import check_avsync  # המנוע המתמטי: האם הקול זז יחד עם התמונה
 
 CHECKS = {
     "signature": check_signature.check,
@@ -32,6 +33,7 @@ CHECKS = {
 # EXPERIMENTAL_CHECKS (למשל "detectra,smaug"; run_tests.py עושה את זה לבד).
 # התוצאות שלהן חוזרות ב-results ונמדדות, אבל השופט לא רואה אותן (חוק 3 ב-AGENTS.md).
 EXPERIMENTAL = {
+    "avsync": check_avsync.check,  # המנוע המתמטי: האם הקול עולה ויורד יחד עם התנועה בתמונה. בלי מודל
     # גלאי AI מקומי (מודל של 900MB). היה בשופט עד דצמבר 2026, והמוח שלנו החליף אותו (judge.BRAIN):
     # בסבבים 5 ו-6 המוח תפס יותר זיופים, בלי מודל ובלי 20 השניות שלו. ממשיכים למדוד אותו להשוואה
     "smaug": check_local.make_check("smaug"),

@@ -65,6 +65,12 @@ so keep changes small, readable and well commented.
 - `check_voice.py` (experimental, math engine part 3, numpy only, on the 16 kHz wav): noise floor in the
   quiet parts, digital silence, how even the pauses are, pitch jitter (autocorrelation), energy above
   4 kHz and spectral flatness. Measures only; background music confuses all of these.
+- `check_avsync.py` (experimental, math engine part 3b, numpy and ffmpeg only): does the sound move with
+  the picture? Ten times a second over the first 20 s it compares how much the picture changes (64x64 gray
+  frames) with how loud the sound is (dB), and saves the correlation at zero lag, the best one within
+  ±0.5 s, that lag (positive = sound after picture), how sharp the peak is, and the number of samples (a
+  bias check: short clips get higher chance peaks, and AI clips are short). The wav forgets when the
+  sound starts, so `start_gap` realigns it from ffprobe. Measures only; music, narration and cuts break it.
 - `check_noise.py` (experimental, math engine part 4, numpy only): the camera's noise, on a 256x256
   crop at full resolution (scaling would erase it). In flat areas: noise strength, how much is
   perfectly clean, noise variance vs brightness (a real sensor has more noise in bright areas),
