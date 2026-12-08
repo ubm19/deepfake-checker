@@ -71,6 +71,11 @@ so keep changes small, readable and well commented.
   temporal and spatial correlation of the noise, kurtosis. Measures only. Result on 172 social-media
   videos: no number holds across rounds; platform compression erases most camera noise (median noise
   is at the 8-bit quantization step). It may still matter for original files uploaded from a phone.
+- `check_cadence.py` (experimental, math engine part 5, numpy + one ffprobe call, no decoding): the
+  rhythm of the frame timestamps and keyframes in the first 90 s. Jitter of the frame intervals,
+  share of intervals more than 5% off, median keyframe interval (GOP) and its spread. Hypothesis:
+  phones record with a variable frame rate and adaptive keyframes, generators encode at an exact
+  constant rate with a fixed GOP; platforms re-encode uploads, which may erase this. Measures only.
 - `checker/brain.py` ("the brain", experimental): our own ridge logistic regression in numpy over all
   the math numbers (fingerprint, motion, color, voice noise floor and digital silence, TikTok's AI label), with bits per pixel and the platform (from the URL,
   training only) as control variables that are learned but never affect the score. It runs after the other checks (`pipeline.AFTER`, gets their

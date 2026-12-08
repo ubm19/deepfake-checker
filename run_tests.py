@@ -66,6 +66,9 @@ FEATURES = {
     "noise_level": "עוצמת הרעש", "noise_clean_share": "אזור נקי מרעש", "noise_nlf_slope": "רעש מול בהירות",
     "noise_temporal_corr": "רעש שנשאר במקום", "noise_spatial_corr": "רעש חלק",
     "noise_kurtosis": "צורת הרעש",
+    # חלק 5: קצב הפריימים (checker/check_cadence.py)
+    "cadence_jitter": "רעד בזמני הפריימים", "cadence_vfr_share": "מרווחים חריגים בין פריימים",
+    "cadence_gop_seconds": "מרווח בין תמונות מפתח (שניות)", "cadence_gop_spread": "פיזור תמונות המפתח",
 }
 FEATURE_CHECKS = ("motion", "color", "voice", "noise")  # הבדיקות שהמספרים שלהן מוצגים בשורה של כל סרטון
 
