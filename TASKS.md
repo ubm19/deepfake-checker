@@ -346,3 +346,16 @@ When the format has no duration but there is a video stream, read the last video
 with ffprobe (no decoding, fast) and use it. Files that have a duration are unchanged. Tests: parse
 mocked ffprobe output; with ffmpeg, a generated 3 s clip without a duration gets all keyframes.
 ```
+
+## משימה 37: "בדיקות שלא רצו הפעם": שלוש שורות ברורות במקום אחת מבלבלת ✅
+
+```
+Read AGENTS.md first. The report ends with "בדיקות שלא רצו הפעם: ..." for every check with an error.
+It mixes three different things: checks that are not set up here (no Sightengine keys, the audio
+check not written yet), checks that had nothing to look at in this video (no sound, too few
+frames), and real failures. "הפעם" suggests something broke even when nothing did. In
+checker/report.py, sort each error code into one of the three groups and print one short Hebrew
+line per group, real failures first. Unknown codes count as real failures (never hidden). Text
+only: no change to scores, colors or the judge. Tests in a new file, including one that finds every
+fixed error code in checker/ and checks that it was sorted on purpose.
+```
