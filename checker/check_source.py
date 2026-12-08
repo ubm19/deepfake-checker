@@ -138,6 +138,23 @@ def _writer(tags: dict, handlers: list):
     return None
 
 
+def _rotation(metadata: dict) -> int:
+    """בכמה מעלות מסובבים את התמונה כשמציגים אותה: 0, 90, 180 או 270.
+
+    ffprobe חדש כותב את זה ב-side_data_list ("rotation": -90), וישן (כמו ב-Colab) גם בתגית rotate.
+    """
+    streams = (metadata or {}).get("streams") or []
+    video = next((s for s in streams if s.get("codec_type") == "video"), {})
+    values = [d.get("rotation") for d in video.get("side_data_list") or []]
+    values.append((video.get("tags") or {}).get("rotate"))
+    for value in values:
+        try:
+            return int(float(value)) % 360  # -90 -> 270
+        except (TypeError, ValueError, OverflowError):
+            continue
+    return 0
+
+
 def metadata_hints(metadata: dict, via_link: bool = False) -> dict:
     """אוסף רמזים מהפלט של ffprobe. פונקציה טהורה: מקבלת מילון ומחזירה מילון.
 
@@ -179,7 +196,10 @@ def metadata_hints(metadata: dict, via_link: bool = False) -> dict:
 
     orientation = None
     if width and height:
-        orientation = "portrait" if height > width else "landscape" if width > height else "square"
+        # טלפונים שומרים סרטון עומד כ"שוכב" (למשל 1920x1080) עם הוראה לסובב אותו ב-90 מעלות
+        # כשמציגים. בלי זה, סרטון עומד מהטלפון נרשם כ-landscape. (resolution נשאר כמו בקובץ)
+        shown_w, shown_h = (height, width) if _rotation(metadata) in (90, 270) else (width, height)
+        orientation = "portrait" if shown_h > shown_w else "landscape" if shown_w > shown_h else "square"
 
     return {
         "brand": str(tags.get("format.major_brand") or "").strip() or None,  # סוג המכולה, למשל isom או qt
