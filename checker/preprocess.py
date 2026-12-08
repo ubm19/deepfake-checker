@@ -10,6 +10,16 @@ from .types import Media
 MAX_SECONDS = 90  # הגרסה הראשונה מיועדת לסרטונים קצרים
 DEFAULT_FRAMES = 6
 
+# גבולות זמן (בשניות) לכל קריאה ל-ffprobe/ffmpeg. קובץ שבור או זדוני יכול לתקוע את ffmpeg לתמיד,
+# ובלי גבול הבדיקה כולה (ואיתה האפליקציה) הייתה נתקעת איתו. הגבולות נדיבים בכוונה, כי שרת איטי
+# (כמו המעבד של Hugging Face Space) חייב לסיים גם סרטון טלפון רגיל של 90 שניות בלי להגיע אליהם.
+# נמדד על 2 מעבדים, סרטון 1080x1920 של 90 שניות: ffprobe 0.04 שניות, תמונת מפתח 0.15, הקול 0.3.
+# גם בסרטון שאפשר לקפוץ בו רק להתחלה (ולכן כדי להגיע לשנייה 82 צריך לפענח את כל מה שלפניה) זה 3.7.
+PROBE_TIMEOUT = 30   # כל קריאה ל-ffprobe
+FRAME_TIMEOUT = 30   # כל תמונת מפתח
+AUDIO_TIMEOUT = 120  # הוצאת הקול (עד 90 שניות שלו)
+TIMED_OUT = -1       # ה-returncode ש-_run מחזיר כשנגמר הזמן
+
 # כשמהקובץ לא יצא שום דבר לבדוק (ראו nothing_to_check). ההודעה מוצגת למשתמש כמו שהיא.
 NOT_A_VIDEO = ("לא הצלחנו לקרוא את הקובץ הזה כסרטון. אולי זו תמונה, מסמך, או סרטון שלא ירד עד הסוף. "
                "נסו להעלות קובץ וידאו (למשל mp4), או להדביק קישור לסרטון.")
@@ -29,8 +39,19 @@ def nothing_to_check(media: Media) -> bool:
     return not media.keyframes and not media.audio_path
 
 
-def _run(cmd):
-    return subprocess.run(cmd, capture_output=True, text=True)
+def _run(cmd, timeout):
+    """מריץ ffprobe/ffmpeg ומחזיר את התוצאה. לא נתקע לתמיד, ולא זורק שגיאה כשנגמר הזמן.
+
+    stdin=DEVNULL (כמו -nostdin): ffmpeg מקשיב למקלדת תוך כדי עבודה (למשל q = לעצור). כשהאפליקציה
+    רצה ברקע זה יכול לעצור אותו, וכשמזינים לה קלט מצינור הוא "בולע" את הקלט הזה בתור מקשים.
+    """
+    try:
+        return subprocess.run(cmd, capture_output=True, text=True, timeout=timeout, stdin=subprocess.DEVNULL)
+    except subprocess.TimeoutExpired:
+        # נגמר הזמן, ו-subprocess.run כבר הרג את ffmpeg. מחזירים תוצאה ריקה במקום לזרוק שגיאה, וכל
+        # מקום שקרא לנו ממשיך כאילו ffmpeg לא הוציא כלום: בלי מידע על הקובץ, בלי אורך, בלי התמונה
+        # הזאת, או בלי קול. אם לא יצא כלום בכלל, analyze כבר אומר בעברית שזה לא סרטון שאפשר לקרוא.
+        return subprocess.CompletedProcess(cmd, TIMED_OUT, stdout="", stderr="timeout")
 
 
 def duration_from_packets(video_path: str):
@@ -43,7 +64,7 @@ def duration_from_packets(video_path: str):
     המפתח נלקחות לפני הסוף, אז אף פעם לא נבקש תמונה שאחרי סוף הסרטון.
     """
     probe = _run(["ffprobe", "-v", "error", "-select_streams", "v:0",
-                  "-show_entries", "packet=pts_time", "-of", "csv=p=0", video_path])
+                  "-show_entries", "packet=pts_time", "-of", "csv=p=0", video_path], timeout=PROBE_TIMEOUT)
     last = 0.0
     for line in (probe.stdout or "").splitlines():
         try:
@@ -65,7 +86,7 @@ def prepare(video_path: str, n_frames: int = DEFAULT_FRAMES) -> Media:
     probe = _run([
         "ffprobe", "-v", "error", "-print_format", "json",
         "-show_format", "-show_streams", video_path,
-    ])
+    ], timeout=PROBE_TIMEOUT)
     try:
         metadata = json.loads(probe.stdout or "{}")
     except json.JSONDecodeError:
@@ -87,16 +108,18 @@ def prepare(video_path: str, n_frames: int = DEFAULT_FRAMES) -> Media:
         for i in range(n_frames):
             t = span * (i + 0.5) / n_frames
             out = os.path.join(workdir, f"frame_{i}.jpg")
-            _run(["ffmpeg", "-v", "error", "-ss", f"{t:.2f}", "-i", video_path,
-                  "-frames:v", "1", "-q:v", "2", "-y", out])
-            if os.path.exists(out) and os.path.getsize(out) > 0:
+            done = _run(["ffmpeg", "-v", "error", "-ss", f"{t:.2f}", "-i", video_path,
+                         "-frames:v", "1", "-q:v", "2", "-y", out], timeout=FRAME_TIMEOUT)
+            # נתקע: מדלגים על התמונה הזאת (גם אם נשאר ממנה קובץ חלקי) וממשיכים לבאה
+            if done.returncode != TIMED_OUT and os.path.exists(out) and os.path.getsize(out) > 0:
                 keyframes.append(out)
 
     # הקול: מונו, 16kHz, עד 90 שניות (הפורמט שרוב מודלי הקול מצפים לו)
     audio_path = os.path.join(workdir, "audio.wav")
-    _run(["ffmpeg", "-v", "error", "-i", video_path, "-t", str(MAX_SECONDS),
-          "-vn", "-ac", "1", "-ar", "16000", "-y", audio_path])
-    if not (os.path.exists(audio_path) and os.path.getsize(audio_path) > 1000):
+    done = _run(["ffmpeg", "-v", "error", "-i", video_path, "-t", str(MAX_SECONDS),
+                 "-vn", "-ac", "1", "-ar", "16000", "-y", audio_path], timeout=AUDIO_TIMEOUT)
+    # נתקע: בלי קול. קובץ קול שנקטע באמצע עלול להיות שבור (cleanup ימחק אותו בסוף)
+    if done.returncode == TIMED_OUT or not (os.path.exists(audio_path) and os.path.getsize(audio_path) > 1000):
         audio_path = None
 
     return Media(video_path=video_path, workdir=workdir, keyframes=keyframes,
