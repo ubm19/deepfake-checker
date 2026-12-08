@@ -62,6 +62,11 @@ FEATURES = {
     "voice_noise_floor": "רעש רקע (dB)", "voice_digital_silence": "שקט דיגיטלי",
     "voice_pause_regularity": "פיזור ההפסקות", "voice_pitch_jitter": "רעד בגובה הקול",
     "voice_high_band": "אנרגיה מעל 4kHz", "voice_flatness": "שטיחות הספקטרום של הקול",
+    # חלק 3ב: קול מול תמונה (checker/check_avsync.py)
+    "avsync_corr0": "קול ותמונה יחד (בלי השהיה)", "avsync_peak": "קול ותמונה: ההתאמה הכי טובה",
+    "avsync_lag": "קול ותמונה: השהיה (שניות)", "avsync_sharpness": "קול ותמונה: חדות ההתאמה",
+    # לא סימן לזיוף: בסרטון קצר ה"שיא" גבוה יותר גם במקרה. אם זה מבדיל, ההתאמה אולי מודדת רק אורך
+    "avsync_samples": "קול ותמונה: מספר מדידות (בדיקת הטיה)",
     # חלק 4: הרעש של המצלמה (checker/check_noise.py)
     "noise_level": "עוצמת הרעש", "noise_clean_share": "אזור נקי מרעש", "noise_nlf_slope": "רעש מול בהירות",
     "noise_temporal_corr": "רעש שנשאר במקום", "noise_spatial_corr": "רעש חלק",
