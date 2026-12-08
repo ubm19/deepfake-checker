@@ -1,5 +1,6 @@
 """עיבוד מקדים: חיתוך תמונות מפתח והפרדת הקול בעזרת ffmpeg."""
 import json
+import logging
 import os
 import shutil
 import subprocess
@@ -29,8 +30,32 @@ def nothing_to_check(media: Media) -> bool:
     return not media.keyframes and not media.audio_path
 
 
-def _run(cmd):
-    return subprocess.run(cmd, capture_output=True, text=True)
+# כמה שניות מחכים לכל קריאה ל-ffprobe/ffmpeg לפני שמוותרים. קובץ שבור (או זדוני) יכול לגרום
+# ל-ffmpeg להיתקע, ובלי גבול הבדיקה כולה (ואיתה האפליקציה) הייתה נתקעת לתמיד.
+# נמדד על 2 מעבדים, סרטון 1080x1920 של שתי דקות: ffprobe לקח 0.05 שניות, תמונת מפתח 0.1,
+# והקול של 90 שניות 0.4. גם במקרה הקשה (סרטון עם תמונת מפתח אחת בהתחלה, שצריך לפענח 82 שניות
+# כדי להגיע לתמונה האחרונה) זה לקח 3.4 שניות. כלומר הגבולות רחבים לפחות פי 6, ולא ייגעו בסרטון רגיל.
+PROBE_SECONDS = 30  # כל קריאה ל-ffprobe (ברירת המחדל של _run)
+FRAME_SECONDS = 20  # כל תמונת מפתח
+AUDIO_SECONDS = 60  # הוצאת הקול (עד 90 שניות שלו)
+# הכי גרוע: 30 + 30 (ffprobe פעמיים) + 6 * 20 + 60 = 240 שניות, ואז הבדיקה ממשיכה עם מה שיש.
+# בפועל, כשתמונה אחת נתקעת, לא מנסים את הבאות (ראו prepare), אז זה בערך 140 שניות.
+
+GAVE_UP = -1  # ה-returncode כש-_run ויתר: ffmpeg נתקע (ונהרג), או שלא הצליח לעלות בכלל
+
+
+def _run(cmd, timeout=PROBE_SECONDS):
+    """מריץ ffprobe/ffmpeg ומחזיר את התוצאה. לעולם לא זורק שגיאה.
+
+    stdin=DEVNULL: ffmpeg קורא מהמקלדת (stdin) תוך כדי עבודה, ובשרת זה יכול לעצור אותו באמצע
+    או לתקוע אותו. כשעובר הזמן (timeout), subprocess.run הורג את ffmpeg, ואנחנו מחזירים תוצאה
+    ריקה עם returncode=GAVE_UP. ככה prepare ממשיך עם מה שכבר יצא.
+    """
+    try:
+        return subprocess.run(cmd, capture_output=True, text=True, timeout=timeout, stdin=subprocess.DEVNULL)
+    except (subprocess.TimeoutExpired, OSError) as exc:
+        logging.getLogger("deepfake-checker").warning("%s gave up: %s", cmd[0], type(exc).__name__)
+        return subprocess.CompletedProcess(cmd, GAVE_UP, "", str(exc)[:300])
 
 
 def duration_from_packets(video_path: str):
@@ -87,16 +112,22 @@ def prepare(video_path: str, n_frames: int = DEFAULT_FRAMES) -> Media:
         for i in range(n_frames):
             t = span * (i + 0.5) / n_frames
             out = os.path.join(workdir, f"frame_{i}.jpg")
-            _run(["ffmpeg", "-v", "error", "-ss", f"{t:.2f}", "-i", video_path,
-                  "-frames:v", "1", "-q:v", "2", "-y", out])
+            done = _run(["ffmpeg", "-nostdin", "-v", "error", "-ss", f"{t:.2f}", "-i", video_path,
+                         "-frames:v", "1", "-q:v", "2", "-y", out], timeout=FRAME_SECONDS)
+            if done.returncode == GAVE_UP:
+                # ffmpeg נתקע. התמונות הבאות מאוחרות יותר בסרטון, אז כנראה ייתקעו גם הן:
+                # עוצרים כאן, וממשיכים עם התמונות שכבר יצאו (בלי הקובץ החלקי של זו)
+                break
             if os.path.exists(out) and os.path.getsize(out) > 0:
                 keyframes.append(out)
 
     # הקול: מונו, 16kHz, עד 90 שניות (הפורמט שרוב מודלי הקול מצפים לו)
     audio_path = os.path.join(workdir, "audio.wav")
-    _run(["ffmpeg", "-v", "error", "-i", video_path, "-t", str(MAX_SECONDS),
-          "-vn", "-ac", "1", "-ar", "16000", "-y", audio_path])
-    if not (os.path.exists(audio_path) and os.path.getsize(audio_path) > 1000):
+    done = _run(["ffmpeg", "-nostdin", "-v", "error", "-i", video_path, "-t", str(MAX_SECONDS),
+                 "-vn", "-ac", "1", "-ar", "16000", "-y", audio_path], timeout=AUDIO_SECONDS)
+    if done.returncode == GAVE_UP:
+        audio_path = None  # נתקע באמצע: קובץ קול חלקי עלול להיות שבור, אז בלי קול (cleanup ימחק אותו)
+    elif not (os.path.exists(audio_path) and os.path.getsize(audio_path) > 1000):
         audio_path = None
 
     return Media(video_path=video_path, workdir=workdir, keyframes=keyframes,
