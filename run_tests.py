@@ -33,7 +33,8 @@ CHECK_NAMES = {"signature": "חתימה", "source": "מקור", "image": "תמו
                "audio": "קול", "content": "תוכן", "detectra": "Detectra", "smaug": "Smaug",
                "watermark": "סימן מים", "tropa": "קול Tropa", "voiceguard": "קול VoiceGuard",
                "fingerprint": "טביעת אצבע", "motion": "תנועה", "color": "צבע",
-               "brain": "המוח", "brain_small": "המוח הקטן", "brain_clean": "מדד הניקיון", "voice": "קול מתמטי", "noise": "רעש מצלמה"}
+               "brain": "המוח", "brain_small": "המוח הקטן", "brain_clean": "מדד הניקיון", "voice": "קול מתמטי", "noise": "רעש מצלמה",
+               "cadence": "קצב פריימים", "avsync": "קול מול תמונה", "codec": "פרטי הקידוד"}
 
 # הגלאים שמשווים ביניהם בסוף ההרצה (Sightengine וגם הגלאים המקומיים)
 # המוחות (brain, brain_small, brain_clean) כוילו על הסבבים הקודמים, אז רק על סבב חדש ההשוואה שלהם הוגנת.
@@ -74,8 +75,13 @@ FEATURES = {
     # חלק 5: קצב הפריימים (checker/check_cadence.py)
     "cadence_jitter": "רעד בזמני הפריימים", "cadence_vfr_share": "מרווחים חריגים בין פריימים",
     "cadence_gop_seconds": "מרווח בין תמונות מפתח (שניות)", "cadence_gop_spread": "פיזור תמונות המפתח",
+    # חלק 6: פרטי הקידוד (checker/check_codec.py)
+    # לקרוא לפי פלטפורמה: כשרשת חברתית מקודדת את הסרטון מחדש, רוב הפרטים האלה נמחקים או מתחלפים
+    "codec_color_tagged": "תגיות צבע בקובץ", "codec_hdr": "HDR", "codec_full_range": "טווח צבע מלא",
+    "codec_bframes": "תמונות B", "codec_audio_rate_khz": "קצב דגימת הקול (kHz)", "codec_audio_channels": "ערוצי קול",
 }
-FEATURE_CHECKS = ("motion", "color", "voice", "noise")  # הבדיקות שהמספרים שלהן מוצגים בשורה של כל סרטון
+# הבדיקות שהמספרים שלהן מוצגים מתחת לשורה של כל סרטון (שורה לכל בדיקה)
+FEATURE_CHECKS = ("motion", "color", "voice", "noise", "cadence", "avsync", "codec")
 
 # תגיות שיש כמעט בכל קובץ mp4 ולא מלמדות כלום. לא שומרים אותן בטבלה, כדי שיהיה מקום לחשובות.
 BORING_TAGS = ("major_brand", "minor_version", "compatible_brands", "language", "vendor_id")
@@ -168,8 +174,12 @@ def fingerprint_info(facts: dict) -> str:
 
 
 def scores_line(cols: dict) -> str:
-    """שורה קצרה למסך, למשל: "חתימה - | מקור - | תמונה 12% (5 8 12 30) | קול - | תוכן 10%"."""
-    parts = []
+    """שורה קצרה למסך, למשל: "חתימה - | מקור - | תמונה 12% (5 8 12 30) | קול - | תוכן 10%".
+
+    המספרים של המנוע המתמטי (FEATURE_CHECKS) מודפסים מתחתיה, שורה לכל בדיקה, למשל
+    "   תנועה: רעידות מצלמה 0.42 | דמיון יתר 0.99". אחרת השורה הייתה ארוכה מכדי לקרוא אותה.
+    """
+    parts, numbers = [], []
     for name, label in CHECK_NAMES.items():
         value = cols.get(f"score_{name}", "")
         text = f"{label} -" if value == "" else f"{label} {value}%"
@@ -184,9 +194,13 @@ def scores_line(cols: dict) -> str:
         if name in FEATURE_CHECKS:
             mine = [(c, label) for c, label in FEATURES.items() if c.startswith(name + "_") and cols.get(c) != ""]
             if mine:
-                text += " (" + " | ".join(f"{label} {cols[c]}" for c, label in mine) + ")"
+                numbers.append(f"   {label}: " + " | ".join(f"{what} {cols[c]}" for c, what in mine))
+                if value == "":
+                    continue  # אין ציון: השם כבר מופיע בשורה של המספרים
         parts.append(text)
     line = " | ".join(parts)
+    if numbers:
+        line += "\n" + "\n".join(numbers)
     if cols.get("patterns"):
         line += f"\n   דפוסי הונאה: {cols['patterns']}"
     if cols.get("errors"):

@@ -82,6 +82,10 @@ so keep changes small, readable and well commented.
   share of intervals more than 5% off, median keyframe interval (GOP) and its spread. Hypothesis:
   phones record with a variable frame rate and adaptive keyframes, generators encode at an exact
   constant rate with a fixed GOP; platforms re-encode uploads, which may erase this. Measures only.
+- `check_codec.py` (experimental, math engine part 6, standard library only, no extra ffprobe call): facts
+  about how the file was encoded, from `media.metadata`: color tags, HDR (HLG/PQ), full range, B-frames,
+  audio sample rate (kHz) and channels. Hypothesis: phones write rich stream metadata, generators bare
+  default streams; platforms re-encode uploads, so read it per platform. Measures only.
 - `checker/brain.py` ("the brain", experimental): our own ridge logistic regression in numpy over all
   the math numbers (fingerprint, motion, color, voice noise floor and digital silence, TikTok's AI label), with bits per pixel and the platform (from the URL,
   training only) as control variables that are learned but never affect the score. It runs after the other checks (`pipeline.AFTER`, gets their
