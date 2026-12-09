@@ -13,7 +13,7 @@ from checker.check_source import LENS_URL, TINEYE_URL
 from checker.fetch import FetchError
 from checker.pipeline import analyze, analyze_url
 from checker.preprocess import NotAVideoError
-from checker.report import error_markdown, to_markdown
+from checker.report import error_markdown, input_problem, to_markdown
 
 logger = logging.getLogger("deepfake-checker")
 
@@ -39,14 +39,15 @@ FRAMES_HELP = ("### 🔎 חיפוש תמונות הפוך\n"
 
 def _report(url, video_path, frames_dir):
     """מריץ את הבדיקה ומחזיר את הדוח בעברית (Markdown)."""
+    problem = input_problem(url, video_path)  # אין מה לבדוק, או שיש גם קישור וגם קובץ
+    if problem:
+        return problem
     url = (url or "").strip()
     try:
         if url:
             verdict, results = analyze_url(url, frames_dir=frames_dir)
-        elif video_path:
-            verdict, results = analyze(video_path, frames_dir=frames_dir)
         else:
-            return "הדביקו קישור לסרטון ולחצו **בדוק**."
+            verdict, results = analyze(video_path, frames_dir=frames_dir)
     except (FetchError, NotAVideoError) as exc:  # ההורדה נכשלה, או שזה לא סרטון: ההודעה כבר בעברית
         return error_markdown(exc)
     except Exception as exc:
@@ -116,6 +117,11 @@ with _blocks(title="האם הסרטון מזויף?") as demo:
     outputs = [output, frames, frames_box]
     button.click(run, inputs=[url, video], outputs=outputs)
     url.submit(run, inputs=[url, video], outputs=outputs)
+    # קישור או קובץ, לא שניהם: כשמעלים קובץ, הקישור הקודם נמחק מהתיבה, וכשמקלידים או מדביקים
+    # קישור, הקובץ הקודם יורד. כך "בדוק" תמיד בודק את מה שהמשתמש נתן אחרון (ראו input_problem).
+    # upload ו-input קורים רק כשהמשתמש עצמו משנה משהו, אז שתי המחיקות לא מפעילות זו את זו.
+    video.upload(lambda: "", outputs=url, queue=False)
+    url.input(lambda: None, outputs=video, queue=False)
 
 
 if __name__ == "__main__":

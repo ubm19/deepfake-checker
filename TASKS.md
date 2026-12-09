@@ -347,6 +347,18 @@ with ffprobe (no decoding, fast) and use it. Files that have a duration are unch
 mocked ffprobe output; with ffmpeg, a generated 3 s clip without a duration gets all keyframes.
 ```
 
+
+## משימה 36: קישור או קובץ, לא שניהם (הקובץ שהועלה לא נבדק) ✅
+
+```
+Read AGENTS.md first. The app keeps the link box and the uploaded file between checks, and a link
+always wins. So after checking a link, uploading a file (e.g. from WhatsApp) and clicking "בדוק"
+checked the old link again, and the user took that answer for the file. In app.py, uploading a
+file clears the link box and typing a link removes the file (Gradio upload/input events, which
+only fire on user actions). As a safety net, checker/report.py input_problem(url, video_path)
+returns a plain Hebrew message when both are given (never guess) or nothing is. Tests without
+gradio for input_problem; app tests skip without gradio.
+
 ## משימה 35: ההסבר של המוח מציין מה דחף את הציון לכיוון שלו ✅
 
 ```
@@ -356,4 +368,5 @@ score the other way (e.g. 59% with "file fingerprint", although the fingerprint 
 lowered the score). Name the largest contribution on the score's side instead: at 50% or more what
 raised the score most, below 50% what lowered it most; if there is none, say nothing. Text only:
 no change to scores, weights, colors or the judge. Tests, including all rows of brain_data.csv.
+
 ```
