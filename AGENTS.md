@@ -123,8 +123,12 @@ so keep changes small, readable and well commented.
   of those already makes a video yellow, so in the judge it would change no color. Benchmark of 9 Dec
   (rounds 1-8, 284 videos): at 80% or more without another hint, the full brain caught 2 fakes and 0 real
   videos, the small one 0 and 0; every real video it flagged already had a fingerprint hint. Round 9
-  (28 videos, a clean test of v8): full 0.91, small 0.86; at 80% or more 4 and 5 fakes, 0 real from
-  either; no video red, real or fake.
+  (28 videos, a clean test of v8): full 0.90, small 0.90 (a tie); at 80% or more 4 and 5 fakes, 0 real
+  from either; no video red, real or fake. Version 9: all three retrained on rounds 1-9 (309 videos;
+  leave-one-out AUC 0.82, 95% 0.77-0.87, permutation p = 0.010), with rounds 8 and 9 added to
+  `brain_data.csv` (set8, set9) from the 9 Dec benchmark; frozen for round 10. Real videos that people
+  wrongly called AI stay the weak spot (AUC 0.76; 3 of 13 at 70% or more). On the training videos the
+  small brain still stays under 80% without a hint (a muted video with no hint: 75%).
   YouTube now asks the benchmark's GitHub servers to sign in, so YouTube links fail there.
 - `check_watermark.py`: OCR with rapidocr for visible AI-tool watermarks such as "Sora", "Veo", "KlingAI"
   (nothing found = no information). Experimental: `checker/audio_detectors/` (local AI-voice

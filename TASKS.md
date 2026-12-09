@@ -391,3 +391,11 @@ real videos in a false context, real videos people wrongly called AI, Hebrew new
 tests/labels.csv with round=9, run the benchmark and compare the frozen brains (v8, not retrained),
 and measure the new experimental numbers (cadence, avsync, codec) on a round none of them has seen.
 ```
+
+## משימה 39: המוח, גרסה 9 (סבבים 1 עד 9) ✅
+
+```
+Read AGENTS.md first. Add the checked videos of test rounds 8 and 9 to tests/brain_data.csv
+(set=set8, set9) from the benchmark of 9 Dec, add them to train_brain.SET_ORDER, retrain all three
+brains and freeze them for round 10. Check that no real video gets 80% or more without another hint.
+```
