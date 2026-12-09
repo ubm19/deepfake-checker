@@ -27,20 +27,51 @@ try:
 except ImportError:  # בלי numpy הבדיקה לא רצה (למשל בשלב הסיכום ב-GitHub, שלא מתקין חבילות)
     np = None
 
+from .check_fingerprint import parse_fps
 from .types import CheckResult, Media
 
 SIZE = 256  # כל פריים מוקטן לריבוע של 256x256 פיקסלים באפור. מספיק לתנועה, ומהיר מאוד
-FPS = 12  # כמה פריימים בשנייה לוקחים מכל קטע
+FPS = 12  # כמה פריימים בשנייה לוקחים מכל קטע (בסרטון איטי יותר: כמה שיש בו, ראו sample_fps)
 WINDOW_SECONDS = 2.0  # אורך כל קטע
 WINDOW_STARTS = (0.2, 0.5, 0.8)  # שלושה קטעים: ב-20%, 50% ו-80% מאורך הסרטון
 MAX_SECONDS = 90  # כמו ב-preprocess: מסתכלים רק על 90 השניות הראשונות
-MIN_FRAMES = 6  # פחות מזה בקטע = אי אפשר למדוד
+MIN_FRAMES = 6  # פחות מזה בקטע = אי אפשר למדוד (מתחת ל-3 פריימים בשנייה, קטע של 2 שניות קצר מדי)
+# פריים ש"כמעט לא משתנה" בתוכו (סטיית תקן של פחות מדרגת אפור אחת מתוך 255): מסך שחור או צבע אחד.
+# בפריים כזה אין צורה, אז אין משמעות לדמיון בינו לבין הפריים הבא
+FLAT_STD = 1.0
 
 
-def read_frames(video_path: str, start: float, seconds: float = WINDOW_SECONDS) -> np.ndarray:
+def _video_stream(metadata: dict) -> dict:
+    """ערוץ הווידאו הראשון בפלט של ffprobe, או {} אם אין."""
+    streams = (metadata or {}).get("streams") or []
+    return next((s for s in streams if s.get("codec_type") == "video"), {})
+
+
+def sample_fps(metadata: dict) -> float:
+    """כמה פריימים בשנייה לבקש מ-ffmpeg: FPS, או פחות אם בסרטון עצמו יש פחות.
+
+    היה באג: סרטון של תמונה אחת בשנייה קיבל מ-ffmpeg כל תמונה 12 פעמים, והתנועה נראתה "קפואה"
+    (דמיון 1.0), כמו אצל AI. קצב לא ידוע או 12 ומעלה = FPS, בדיוק כמו קודם.
+    """
+    video = _video_stream(metadata)
+    source = parse_fps(video.get("avg_frame_rate")) or parse_fps(video.get("r_frame_rate"))
+    return source if source and source < FPS else FPS
+
+
+def too_few_reason(metadata: dict, what: str) -> str:
+    """ההסבר בעברית כשאין מספיק פריימים. what: "תנועה" או "צבע"."""
+    streams = (metadata or {}).get("streams") or []
+    if streams and not _video_stream(metadata):  # ffprobe מצא ערוצים, ואף אחד מהם לא תמונה
+        return f"בקובץ הזה אין תמונה, רק קול, אז אין כאן {what} למדוד."
+    if sample_fps(metadata) < FPS:
+        return f"בסרטון יש מעט מדי תמונות בכל שנייה כדי למדוד בו {what}."
+    return f"הסרטון קצר מדי כדי למדוד בו {what}."
+
+
+def read_frames(video_path: str, start: float, seconds: float = WINDOW_SECONDS, fps: float = FPS) -> np.ndarray:
     """פריימים באפור מקטע אחד של הסרטון, כמערך numpy בצורה (מספר פריימים, 256, 256)."""
     cmd = ["ffmpeg", "-v", "error", "-ss", f"{start:.2f}", "-i", video_path, "-t", f"{seconds:.2f}",
-           "-vf", f"fps={FPS},scale={SIZE}:{SIZE},format=gray", "-f", "rawvideo", "-"]
+           "-vf", f"fps={fps:g},scale={SIZE}:{SIZE},format=gray", "-f", "rawvideo", "-"]
     out = subprocess.run(cmd, capture_output=True, timeout=60).stdout
     n = len(out) // (SIZE * SIZE)
     return np.frombuffer(out[: n * SIZE * SIZE], dtype=np.uint8).reshape(n, SIZE, SIZE).astype(np.float32)
@@ -108,13 +139,20 @@ def small_volatility(frames: np.ndarray) -> float:
     return float(np.diff(steps).std())
 
 
-def max_coherence(frames: np.ndarray) -> float:
-    """הדמיון הכי גבוה בין שני פריימים צמודים (מקדם מתאם של פירסון, 1.0 = זהים)."""
+def max_coherence(frames: np.ndarray):
+    """הדמיון הכי גבוה בין שני פריימים צמודים (מקדם מתאם של פירסון, 1.0 = זהים).
+
+    זוג שבו אחד הפריימים שטוח (שחור או צבע אחד) לא נספר: היה באג שבו שני פריימים שחורים זהים
+    קיבלו דמיון 0 (חלוקה בכמעט אפס). וגם לא סופרים אותם כ"זהים" (1.0): פתיחה שחורה בסרטון אמיתי
+    הייתה נראית אז כמו AI (חוק 3). אם לא נשאר אף זוג: None, "אין מידע".
+    """
     flat = frames.reshape(len(frames), -1)
+    textured = flat.std(axis=1) >= FLAT_STD  # לכל פריים: האם יש בו צורה בכלל
     flat = flat - flat.mean(axis=1, keepdims=True)
     norms = np.linalg.norm(flat, axis=1) + 1e-6
     sims = (flat[1:] * flat[:-1]).sum(axis=1) / (norms[1:] * norms[:-1])
-    return float(sims.max())
+    keep = textured[1:] & textured[:-1]
+    return float(sims[keep].max()) if keep.any() else None
 
 
 def window_features(frames: np.ndarray):
@@ -126,8 +164,15 @@ def window_features(frames: np.ndarray):
 
 
 def combine(windows: list) -> dict:
-    """החציון של כל מספר על פני הקטעים (חציון ולא ממוצע, כדי שקטע מוזר אחד לא ישנה הכול)."""
-    return {key: round(float(np.median([w[key] for w in windows])), 4) for key in windows[0]}
+    """החציון של כל מספר על פני הקטעים (חציון ולא ממוצע, כדי שקטע מוזר אחד לא ישנה הכול).
+
+    קטע שבו מספר יצא None (למשל דמיון בקטע שחור) לא נספר. אין אף ערך = None.
+    """
+    out = {}
+    for key in windows[0]:
+        values = [w[key] for w in windows if w[key] is not None]
+        out[key] = round(float(np.median(values)), 4) if values else None
+    return out
 
 
 def window_starts(duration) -> list:
@@ -145,16 +190,19 @@ def check(media: Media) -> CheckResult:
         return CheckResult("motion", None, 0.0, ["בדיקת התנועה לא מותקנת כאן."], error="not installed: ffmpeg")
     start = time.time()
     try:
+        fps = sample_fps(media.metadata)
         windows = []
         for t in window_starts(media.duration):
-            features = window_features(read_frames(media.video_path, t))
+            # סרטון רגיל (12 פריימים בשנייה ומעלה): בדיוק אותה קריאה כמו לפני התיקון, אותם מספרים
+            frames = read_frames(media.video_path, t) if fps == FPS else read_frames(media.video_path, t, fps=fps)
+            features = window_features(frames)
             if features:
                 windows.append(features)
     except Exception as exc:  # חוק 1: בדיקה אף פעם לא זורקת שגיאה החוצה
         return CheckResult("motion", None, 0.0, ["לא הצלחנו למדוד את התנועה בסרטון הפעם."],
                            error=f"{type(exc).__name__}: {exc}"[:300])
     if not windows:
-        return CheckResult("motion", None, 0.0, ["הסרטון קצר מדי כדי למדוד בו תנועה."], error="too few frames")
+        return CheckResult("motion", None, 0.0, [too_few_reason(media.metadata, "תנועה")], error="too few frames")
 
     details = {**combine(windows), "windows": len(windows), "seconds": round(time.time() - start, 2)}
     # בשלב הזה רק מודדים: אין ציון עד שנראה על הסרטונים המסומנים איזה מספר באמת עובד
