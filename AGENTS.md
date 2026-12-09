@@ -118,7 +118,13 @@ so keep changes small, readable and well commented.
   full 0.74, small 0.81, Smaug 0.73, no real video at 80% or more from either brain. Over the clean
   rounds 5-8 (110 videos): full 0.79, small 0.80, Smaug 0.65; at 80% or more the full brain flags 19
   fakes and 3 real videos, the small one 19 fakes and 1 real video. So the small brain is now as good,
-  with fewer false alarms; whether it should replace the full one in the judge is Uri's call.
+  with fewer false alarms. Decision (Uri, December 2026): the full brain stays in the judge. With its
+  frozen weights the small brain cannot reach 80% without a fingerprint hint or TikTok's label, and each
+  of those already makes a video yellow, so in the judge it would change no color. Benchmark of 9 Dec
+  (rounds 1-8, 284 videos): at 80% or more without another hint, the full brain caught 2 fakes and 0 real
+  videos, the small one 0 and 0; every real video it flagged already had a fingerprint hint. Round 9
+  (28 videos, a clean test of v8): full 0.91, small 0.86; at 80% or more 4 and 5 fakes, 0 real from
+  either; no video red, real or fake.
   YouTube now asks the benchmark's GitHub servers to sign in, so YouTube links fail there.
 - `check_watermark.py`: OCR with rapidocr for visible AI-tool watermarks such as "Sora", "Veo", "KlingAI"
   (nothing found = no information). Experimental: `checker/audio_detectors/` (local AI-voice
@@ -129,7 +135,7 @@ so keep changes small, readable and well commented.
   with and without social pressure, and measures false alarms, the "liar's dividend", sycophancy and
   calibration. It may call a paid API with the researcher's own key or research credits (rule 4 still
   applies: keys only from environment variables). The app must never import it. See `eval_ai/README.md`.
-- `.github/workflows/benchmark.yml` runs `run_tests.py` on GitHub in 4 parallel shards and prints a
+- `.github/workflows/benchmark.yml` runs `run_tests.py` on GitHub in 6 parallel shards and prints a
   detector comparison (Actions > benchmark > Run workflow). No secrets are used there.
 
 ## Direction (Uri, December 2026): our own math, fully independent
@@ -142,6 +148,10 @@ A number counts only if it holds in **every** test round: `tests/labels.csv` has
 `run_tests.py` prints the AUC of every math number per round and marks the ones that hold with ✓.
 As of round 6 none does: digital silence held for five rounds (0.63, 0.56, 0.63, 0.78, 0.56) and then
 flipped (0.40). Single math numbers are weak and unstable; only combinations (the brain) hold up.
+Round 9 repeated this: sound-picture correlation (`avsync_corr0`, higher in fakes: 0.53-0.69 in rounds
+1-8) fell to 0.43, and the share of uneven frame gaps (`cadence_vfr_share`, lower in fakes: 0.32-0.50)
+gave 0.50. The codec facts show nothing (about 0.5). Only the bias check `avsync_samples` holds (0.20:
+fakes are shorter), which is clip length, not a sign of AI.
 The existing models and Sightengine stay until our own checks beat them on the numbers.
 
 ## Hard rules

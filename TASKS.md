@@ -383,7 +383,7 @@ only: no change to scores, colors or the judge. Tests in a new file, including o
 fixed error code in checker/ and checks that it was sorted on purpose.
 ```
 
-## משימה 38: סבב בדיקה 9 (מבחן נקי למוח גרסה 8 ולרמזים החדשים)
+## משימה 38: סבב בדיקה 9 (מבחן נקי למוח גרסה 8 ולרמזים החדשים) ✅
 
 ```
 Read AGENTS.md first. Find new fact-checked videos for test round 9 (AI fakes, celebrity deepfakes,
