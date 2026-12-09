@@ -39,10 +39,11 @@ FLAT_SHARE = 0.25  # רבע הריבועים הכי שטוחים בכל פריי
 SPECTRUM_BAND = (8, 96)  # אילו תדרים נכנסים לחישוב השיפוע (מחזורים לרוחב התמונה)
 
 
-def read_rgb(video_path: str, start: float, seconds: float = motion.WINDOW_SECONDS) -> np.ndarray:
+def read_rgb(video_path: str, start: float, seconds: float = motion.WINDOW_SECONDS,
+             fps: float = motion.FPS) -> np.ndarray:
     """פריימים בצבע מקטע אחד, כמערך בצורה (מספר פריימים, 256, 256, 3), ערכים 0 עד 255."""
     cmd = ["ffmpeg", "-v", "error", "-ss", f"{start:.2f}", "-i", video_path, "-t", f"{seconds:.2f}",
-           "-vf", f"fps={motion.FPS},scale={SIZE}:{SIZE}", "-pix_fmt", "rgb24", "-f", "rawvideo", "-"]
+           "-vf", f"fps={fps:g},scale={SIZE}:{SIZE}", "-pix_fmt", "rgb24", "-f", "rawvideo", "-"]
     out = subprocess.run(cmd, capture_output=True, timeout=60).stdout
     size = SIZE * SIZE * 3
     n = len(out) // size
@@ -182,16 +183,22 @@ def check(media: Media) -> CheckResult:
         return CheckResult("color", None, 0.0, ["בדיקת הצבע לא מותקנת כאן."], error="not installed: ffmpeg")
     start = time.time()
     try:
+        # כמו בתנועה: בסרטון איטי (פחות מ-12 פריימים בשנייה) לא מבקשים פריימים כפולים. בלי זה,
+        # זוג פריימים זהים נראה כמו קיר שלא "רותח" בכלל (רתיחה 0), כמו אצל AI
+        fps = motion.sample_fps(media.metadata)
         windows = []
         for t in motion.window_starts(media.duration):
-            features = window_features(read_rgb(media.video_path, t))
+            # סרטון רגיל: בדיוק אותה קריאה כמו לפני התיקון, אותם מספרים
+            rgb = read_rgb(media.video_path, t) if fps == motion.FPS else read_rgb(media.video_path, t, fps=fps)
+            features = window_features(rgb)
             if features:
                 windows.append(features)
     except Exception as exc:  # חוק 1: בדיקה אף פעם לא זורקת שגיאה החוצה
         return CheckResult("color", None, 0.0, ["לא הצלחנו למדוד את הצבעים בסרטון הפעם."],
                            error=f"{type(exc).__name__}: {exc}"[:300])
     if not windows:
-        return CheckResult("color", None, 0.0, ["הסרטון קצר מדי כדי למדוד בו צבע."], error="too few frames")
+        return CheckResult("color", None, 0.0, [motion.too_few_reason(media.metadata, "צבע")],
+                           error="too few frames")
 
     details = {**motion.combine(windows), "bpp": bits_per_pixel(media.metadata),
                "windows": len(windows), "seconds": round(time.time() - start, 2)}

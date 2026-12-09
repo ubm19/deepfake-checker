@@ -3,6 +3,7 @@
 את המתמטיקה בודקים על נתונים סינתטיים שהתשובה בהם ידועה, למשל: מספר אחד שקובע לבד מי מזויף.
 """
 import json
+import os
 
 import numpy as np
 import pytest
@@ -158,8 +159,42 @@ def write_model(tmp_path):
 def test_check_gives_a_score_and_the_top_reason(tmp_path):
     res = brain.check(_measured_results(), path=write_model(tmp_path))
     assert res.error is None and 0.0 <= res.fake_score <= 1.0
-    assert res.reasons[0].startswith("הניתוח המתמטי שלנו") and "הכי השפיע" in res.reasons[0]
+    assert res.reasons[0].startswith("הניתוח המתמטי שלנו")
+    assert "מה שהכי העלה את הציון:" in res.reasons[0] or "מה שהכי הוריד את הציון:" in res.reasons[0]
     assert res.details["measured"] == len(brain.FEATURES)
+
+
+def test_reason_names_what_pushed_the_score_its_way():
+    # המקרה האמיתי שתוקן (משימה 35): טביעת האצבע היא המספר הכי גדול, אבל היא הורידה את הציון
+    parts = [("טביעת אצבע של הקובץ", -0.65), ("רוויה", 0.4), ("הבהוב בהירות", -0.1)]
+    high = brain.reason_text(0.59, parts)
+    assert "59%" in high and high.endswith("מה שהכי העלה את הציון: רוויה.")
+    assert "טביעת אצבע" not in high
+    low = brain.reason_text(0.2, parts)
+    assert "20%" in low and low.endswith("מה שהכי הוריד את הציון: טביעת אצבע של הקובץ.")
+
+
+def test_reason_without_a_number_on_that_side():
+    # אף מספר לא הוריד את הציון: לא כותבים כלום, ובטח לא שם ריק או מספר שהעלה אותו
+    text = brain.reason_text(0.3, [("רוויה", 0.2)])
+    assert text.endswith("נותן 30% שזה AI.") and "מה שהכי" not in text
+    assert brain.reason_text(0.9, []).endswith("נותן 90% שזה AI.")
+
+
+def test_reason_matches_the_score_on_all_training_videos():
+    # עם המשקלים השמורים ו-251 הסרטונים מ-tests/brain_data.csv: מה שכתוב בהסבר באמת דחף לכיוון
+    # של הציון. בנוסח הישן ("הכי השפיע" על המספר הכי גדול) זה לא נכון ב-42 מהם.
+    data = os.path.join(os.path.dirname(__file__), "brain_data.csv")
+    rows, _labels, _sets = train_brain.load_rows([data])
+    assert len(rows) > 200  # שהבדיקה באמת רצה על הנתונים
+    model = brain.load()
+    for row, score in zip(rows, brain.predict(model, rows)):
+        parts = brain.contributions(model, row)
+        text = brain.reason_text(float(score), parts)
+        if "מה שהכי" not in text:
+            continue
+        label = text.rsplit(": ", 1)[1].rstrip(".")
+        assert (dict(parts)[label] > 0) == (score >= 0.5), text
 
 
 def test_check_without_weights_or_measurements(tmp_path):

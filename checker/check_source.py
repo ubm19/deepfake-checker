@@ -138,6 +138,23 @@ def _writer(tags: dict, handlers: list):
     return None
 
 
+def _rotation(metadata: dict) -> int:
+    """בכמה מעלות מסובבים את התמונה כשמציגים אותה: 0, 90, 180 או 270.
+
+    ffprobe חדש כותב את זה ב-side_data_list ("rotation": -90), וישן (כמו ב-Colab) גם בתגית rotate.
+    """
+    streams = (metadata or {}).get("streams") or []
+    video = next((s for s in streams if s.get("codec_type") == "video"), {})
+    values = [d.get("rotation") for d in video.get("side_data_list") or []]
+    values.append((video.get("tags") or {}).get("rotate"))
+    for value in values:
+        try:
+            return int(float(value)) % 360  # -90 -> 270
+        except (TypeError, ValueError, OverflowError):
+            continue
+    return 0
+
+
 def metadata_hints(metadata: dict, via_link: bool = False) -> dict:
     """אוסף רמזים מהפלט של ffprobe. פונקציה טהורה: מקבלת מילון ומחזירה מילון.
 
@@ -179,7 +196,10 @@ def metadata_hints(metadata: dict, via_link: bool = False) -> dict:
 
     orientation = None
     if width and height:
-        orientation = "portrait" if height > width else "landscape" if width > height else "square"
+        # טלפונים שומרים סרטון עומד כ"שוכב" (למשל 1920x1080) עם הוראה לסובב אותו ב-90 מעלות
+        # כשמציגים. בלי זה, סרטון עומד מהטלפון נרשם כ-landscape. (resolution נשאר כמו בקובץ)
+        shown_w, shown_h = (height, width) if _rotation(metadata) in (90, 270) else (width, height)
+        orientation = "portrait" if shown_h > shown_w else "landscape" if shown_w > shown_h else "square"
 
     return {
         "brand": str(tags.get("format.major_brand") or "").strip() or None,  # סוג המכולה, למשל isom או qt
@@ -211,6 +231,20 @@ def metadata_reason(hints: dict, via_link: bool = False):
         return ("הקובץ נדחס או נשמר מחדש (למשל בוואטסאפ, בעריכה או בהורדה מאתר), "
                 "ולכן אין בו פרטים על המצלמה המקורית. " + EASY_TO_FAKE)
     return None
+
+
+def no_picture(metadata: dict) -> bool:
+    """True כשבקובץ יש ערוצים, ואף אחד מהם הוא לא תמונה של סרטון (למשל הקלטה קולית או m4a).
+
+    תמונת שער של שיר (attached_pic) לא נחשבת: היא לא חלק מסרטון, ואין טעם לחפש אותה.
+    בלי פרטים בכלל (metadata ריק) התשובה היא False: לא יודעים, אז לא משנים כלום.
+    """
+    streams = (metadata or {}).get("streams") or []
+    if not isinstance(streams, list) or not all(isinstance(s, dict) for s in streams):
+        return False  # פרטים שבורים: לא יודעים, אז לא משנים כלום
+    pictures = [s for s in streams if s.get("codec_type") == "video"
+                and not (s.get("disposition") or {}).get("attached_pic")]
+    return bool(streams) and not pictures
 
 
 def check(media: Media, today: date = None) -> CheckResult:
@@ -255,8 +289,13 @@ def check(media: Media, today: date = None) -> CheckResult:
         else:
             reasons.append(f"הפוסט פורסם ב-{shown}.")
 
-    reasons.append("כדי לבדוק אם הסרטון ישן או מוצא מהקשרו, חפשו את תמונות המפתח "
-                   "ב-Google Lens או ב-TinEye ובדקו מתי הופיעו לראשונה.")
+    if no_picture(media.metadata):
+        # קובץ של קול בלבד: אין תמונות מפתח, אז אין מה לחפש בחיפוש תמונות הפוך.
+        # השופט רואה את הסימון הזה ומוריד גם את ההמלצה המקבילה ב"מה לעשות עכשיו"
+        details["no_picture"] = True
+    else:
+        reasons.append("כדי לבדוק אם הסרטון ישן או מוצא מהקשרו, חפשו את תמונות המפתח "
+                       "ב-Google Lens או ב-TinEye ובדקו מתי הופיעו לראשונה.")
 
     # רמזים מהמטא-דאטה: רק לתיעוד ולהסבר, בלי ציון (קל לזייף אותם).
     # ההסבר נכנס בסוף הרשימה, כדי שהסיבה הראשונה (שהשופט מציג) לא תשתנה.

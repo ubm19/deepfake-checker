@@ -34,6 +34,12 @@ def check(media: Media) -> CheckResult:
         return CheckResult("signature", None, 0.0,
                            ["בדיקת החתימה לא זמינה כאן (חסרה הספרייה c2pa-python)."],
                            error="c2pa-python not installed")
+    except Exception as exc:
+        # הספרייה מותקנת, אבל החלק המהודר שלה (libc2pa_c.so) לא נטען, למשל במחשב אחר.
+        # אז היא זורקת RuntimeError ולא ImportError. בדיקה אף פעם לא זורקת שגיאה החוצה.
+        return CheckResult("signature", None, 0.0,
+                           ["בדיקת החתימה לא זמינה כאן (הספרייה c2pa-python לא נטענה)."],
+                           error=f"c2pa-python failed to load: {exc}"[:300])
 
     try:
         manifest = _read_manifest(media.video_path)

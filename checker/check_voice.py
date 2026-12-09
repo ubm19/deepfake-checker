@@ -123,13 +123,24 @@ def pitch_jitter(pitches: np.ndarray):
 
 
 def spectrum_numbers(audio: np.ndarray, rate: int = RATE):
-    """(חלק האנרגיה מעל 4kHz, שטיחות הספקטרום הממוצעת) על פני מסגרות של 64 מילישניות."""
+    """(חלק האנרגיה מעל 4kHz, שטיחות הספקטרום הממוצעת) על פני מסגרות של 64 מילישניות.
+
+    קול שקט לגמרי (שקט דיגיטלי, למשל סרטון שהקול שלו הושתק) = (None, None): אין צליל למדוד.
+    """
     size = 1024
     n = len(audio) // size
     frames = audio[: n * size].reshape(n, size) * np.hanning(size)
-    power = np.abs(np.fft.rfft(frames, axis=1)) ** 2 + 1e-12
+    power = np.abs(np.fft.rfft(frames, axis=1)) ** 2
+    if not power.any():  # בלי זה יצא NaN (0 חלקי 0), ו-NaN מקלקל את ה-AUC ב-run_tests.py
+        return None, None
+    power += 1e-12
     freqs = np.fft.rfftfreq(size, 1 / rate)
-    loud = power.sum(axis=1) > np.percentile(power.sum(axis=1), 50)  # רק המסגרות הרועשות יותר
+    total = power.sum(axis=1)
+    loud = total > np.percentile(total, 50)  # רק המסגרות הרועשות יותר
+    if not loud.any():
+        # צליל קבוע לגמרי (למשל צפצוף של 1000Hz): רוב המסגרות באותה עוצמה בדיוק, ואף אחת לא
+        # "מעל החציון". אז החישוב היה 0 חלקי 0 (NaN). במקרה כזה לוקחים גם את המסגרות שבחציון
+        loud = total >= np.percentile(total, 50)
     high = float(power[loud][:, freqs >= 4000].sum() / power[loud].sum())
     flatness = np.exp(np.log(power[loud]).mean(axis=1)) / power[loud].mean(axis=1)
     return high, float(np.median(flatness))
@@ -144,8 +155,8 @@ def measure(audio: np.ndarray) -> dict:
         "digital_silence": round(digital_silence(rms), 4),
         "pause_regularity": pause_regularity(pause_lengths(rms)),
         "pitch_jitter": pitch_jitter(pitch_track(audio)),
-        "high_band": round(high, 4),
-        "flatness": round(flatness, 4),
+        "high_band": None if high is None else round(high, 4),  # None = שקט דיגיטלי מלא
+        "flatness": None if flatness is None else round(flatness, 4),
     }
 
 
