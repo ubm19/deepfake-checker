@@ -1,4 +1,6 @@
 """הדוח בעברית שהמשתמש רואה."""
+import re
+
 from .fetch import FetchError
 from .preprocess import NotAVideoError
 from .types import Verdict
@@ -33,6 +35,49 @@ CHECK_NAMES = {
     "brain_clean": "מדד הניקיון",
 }
 
+# בדיקה שלא נתנה תשובה היא אחד משלושה דברים שונים מאוד. פעם כולן הופיעו יחד בשורה
+# "בדיקות שלא רצו הפעם", והמילה "הפעם" רמזה שמשהו השתבש, גם כשלא.
+# הקודים הם ה-error שהבדיקות מחזירות (באנגלית, המשתמש לא רואה אותם).
+NOT_SET_UP = {"missing SIGHTENGINE keys", "no weights"}  # ועוד "not installed..." ו-"not implemented..."
+NOTHING_TO_CHECK = {"no audio", "too short", "too few frames", "no keyframes", "no metadata"}
+
+# הכותרת של כל קבוצה בדוח, לפי הסדר: קודם מה שבאמת השתבש
+SKIPPED_TITLES = [
+    ("failed", "בדיקות שנכשלו הפעם (תקלה אצלנו, לא סימן שהסרטון מזויף)"),
+    ("nothing", "בדיקות שלא היה להן מה לבדוק בסרטון הזה"),
+    ("off", "בדיקות שלא פעילות כאן"),
+]
+
+
+def skip_kind(error: str) -> str:
+    """לאיזו קבוצה שייכת בדיקה שלא נתנה תשובה: "off", "nothing" או "failed".
+
+    off: הבדיקה לא פעילה כאן (חסרה ספרייה, מפתח או משקלים, או שהיא עוד לא נכתבה).
+    nothing: לא היה לה מה לבדוק בסרטון הזה (אין קול, הסרטון קצר מדי, אין פרטים טכניים).
+    failed: כל השאר. זו ברירת המחדל, כדי ששגיאה שלא הכרנו לא תוסתר כאילו הכול בסדר.
+    """
+    error = (error or "").strip()
+    if (error in NOT_SET_UP or error.startswith(("not installed", "not implemented"))
+            or error.endswith(" not installed")):  # למשל "c2pa-python not installed"
+        return "off"
+    # המוח כותב "only 3 of 20 measurements" כשבדיקות התנועה והצבע לא רצו (לרוב: סרטון קצר מדי)
+    if error in NOTHING_TO_CHECK or re.fullmatch(r"only \d+ of \d+ measurements", error):
+        return "nothing"
+    return "failed"
+
+
+def skipped_lines(results: dict) -> list:
+    """שורות קטנות בסוף הדוח: אילו בדיקות לא נתנו תשובה, ולמה. בלי בדיקות כאלה: רשימה ריקה."""
+    groups = {}
+    for r in results.values():
+        if r.error:
+            groups.setdefault(skip_kind(r.error), []).append(CHECK_NAMES.get(r.name, r.name))
+    lines = []
+    for kind, title in SKIPPED_TITLES:
+        if groups.get(kind):
+            lines += ["", f"<sub>{title}: {', '.join(groups[kind])}</sub>"]
+    return lines
+
 
 def to_markdown(verdict: Verdict, results: dict = None) -> str:
     lines = [f"## {ICONS.get(verdict.color, '')} {verdict.color}: {verdict.headline}", ""]
@@ -47,10 +92,7 @@ def to_markdown(verdict: Verdict, results: dict = None) -> str:
     lines.append("_זו הערכה אוטומטית ולא פסק דין, וגם גלאים טועים. הסרטון נמחק מהשרת בסוף הבדיקה._")
 
     if results:
-        missing = [CHECK_NAMES.get(r.name, r.name) for r in results.values() if r.error]
-        if missing:
-            lines.append("")
-            lines.append(f"<sub>בדיקות שלא רצו הפעם: {', '.join(missing)}</sub>")
+        lines += skipped_lines(results)
     return "\n".join(lines)
 
 
