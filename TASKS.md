@@ -399,3 +399,16 @@ Read AGENTS.md first. Add the checked videos of test rounds 8 and 9 to tests/bra
 (set=set8, set9) from the benchmark of 9 Dec, add them to train_brain.SET_ORDER, retrain all three
 brains and freeze them for round 10. Check that no real video gets 80% or more without another hint.
 ```
+
+## משימה 40: קובץ של קול בלבד לא נחשד בגלל האורך שלו ✅
+
+```
+Read AGENTS.md first. An audio-only file (a voice recording, an m4a, an mp3 with a cover image) that
+is exactly 10 or 12 s long gets the fingerprint's length hint, so the app says yellow "חשוד: בפרטים
+הטכניים של הקובץ..." and "הסרטון באורך 12 שניות בדיוק". The length and 24 fps hints describe video
+generators and were measured only on videos. In checker/check_fingerprint.py, file_facts records
+has_picture (a video stream that is not attached_pic; None when ffprobe gave no streams), and
+find_hints skips the length and fps hints when has_picture is False. AI tool names in the tags still
+count; unknown files and videos are unchanged. Tests without videos, plus an ffmpeg end-to-end test
+that skips without ffmpeg.
+```

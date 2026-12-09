@@ -45,7 +45,8 @@ so keep changes small, readable and well commented.
   install `requirements-smaug.txt` to keep comparing Smaug with the brain (`tests/test_requirements.py`).
 - `check_fingerprint.py` (regular, no model): hints from the file itself (ffprobe): an exact
   generator length (4, 5, 6, 8, 10, 12, 15 s), exactly 24 fps (not 23.976, the TV/film rate that real
-  clips use too), an AI tool name in the tags. No hint = None. The brain's few false "suspicious" scores
+  clips use too), an AI tool name in the tags. No hint = None. In a file with no picture (audio only, or
+  just a cover image) only the tool name counts (task 40). The brain's few false "suspicious" scores
   on real videos come from these hints (news clips trimmed to 8 s, broadcast footage at 23.976).
   Validated on new videos before it reached the judge (9 of 20 fakes, 0 of 26 real); on test set 3
   it also flagged 3 of 18 real videos (news clips trimmed to 8 or 10 s), so it stays yellow-only.
