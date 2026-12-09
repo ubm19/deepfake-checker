@@ -112,6 +112,12 @@ def file_facts(metadata: dict) -> dict:
         for key, value in (source.get("tags") or {}).items():
             tags[f"{prefix}.{key}"] = str(value)[:120]
 
+    # האם יש בקובץ תמונה של סרטון (כמו no_picture ב-check_source.py, בכיוון ההפוך).
+    # תמונת שער של שיר (attached_pic, למשל ב-mp3 או ב-m4a) לא נחשבת: היא תמונה אחת, לא סרטון.
+    # None = לא יודעים (ffprobe לא החזיר ערוצים), ואז find_hints מתנהג כמו קודם.
+    pictures = [s for s in streams if s.get("codec_type") == "video"
+                and not (s.get("disposition") or {}).get("attached_pic")]
+
     return {
         "duration": round(duration, 3) if duration else None,
         "fps": fps,
@@ -123,20 +129,28 @@ def file_facts(metadata: dict) -> dict:
         "grid_aspect": 1.0 if is_generator_grid(video.get("width"), video.get("height")) else 0.0,
         "has_audio": audio is not None,
         "audio_rate": (audio or {}).get("sample_rate"),
+        "has_picture": bool(pictures) if streams else None,
         "tags": tags,
     }
 
 
 def find_hints(facts: dict) -> list:
-    """מחזיר רשימת רמזים: ("length", 8), ("fps24", 24.0), ("tool", "Sora")."""
+    """מחזיר רשימת רמזים: ("length", 8), ("fps24", 24.0), ("tool", "Sora").
+
+    האורך וקצב התמונות הם רמזים של כלים ליצירת **סרטונים**, ונמדדו רק על סרטונים.
+    בקובץ של קול בלבד (הקלטה קולית, m4a, mp3 עם תמונת שער) הם לא אומרים כלום:
+    קובץ קול של 10 שניות בדיוק קיבל "חשוד" ו"הסרטון באורך 10 שניות בדיוק" (משימה 40).
+    לכן בלי תמונה בודקים רק שמות של כלי AI בתגיות. רק מוריד רמזים, אף פעם לא מוסיף (חוק 3).
+    """
     hints = []
+    picture = facts.get("has_picture") is not False  # None (לא יודעים) = כמו קודם
     duration = facts.get("duration")
-    if duration:
+    if duration and picture:
         nearest = min(GENERATOR_SECONDS, key=lambda s: abs(s - duration))
         if abs(nearest - duration) <= LENGTH_TOLERANCE:
             hints.append(("length", nearest))
     fps = facts.get("fps")
-    if fps and CINEMA_FPS[0] <= fps <= CINEMA_FPS[1]:
+    if fps and picture and CINEMA_FPS[0] <= fps <= CINEMA_FPS[1]:
         hints.append(("fps24", fps))
     text = " ".join(facts.get("tags", {}).values()).lower()
     for name, pattern in TOOL_NAMES.items():
@@ -179,6 +193,11 @@ def check(media: Media) -> CheckResult:
     details = {**facts, "hints": [f"{kind}:{value}" for kind, value in hints],
                "seconds": round(time.time() - start, 3)}
     score = score_hints(hints)
+    if score is None and facts.get("has_picture") is False:  # קול בלבד (ראו find_hints)
+        return CheckResult("fingerprint", None, 0.0,
+                           ["בקובץ יש רק קול, בלי תמונה, אז את האורך שלו לא בודקים. "
+                            "שם של כלי AI לא מצאנו בו."],
+                           details=details)
     if score is None:
         return CheckResult("fingerprint", None, 0.0,
                            ["לא מצאנו בקובץ רמזים טכניים לכלי AI. קל לשנות אותם, "
