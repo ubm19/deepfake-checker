@@ -233,6 +233,20 @@ def metadata_reason(hints: dict, via_link: bool = False):
     return None
 
 
+def no_picture(metadata: dict) -> bool:
+    """True כשבקובץ יש ערוצים, ואף אחד מהם הוא לא תמונה של סרטון (למשל הקלטה קולית או m4a).
+
+    תמונת שער של שיר (attached_pic) לא נחשבת: היא לא חלק מסרטון, ואין טעם לחפש אותה.
+    בלי פרטים בכלל (metadata ריק) התשובה היא False: לא יודעים, אז לא משנים כלום.
+    """
+    streams = (metadata or {}).get("streams") or []
+    if not isinstance(streams, list) or not all(isinstance(s, dict) for s in streams):
+        return False  # פרטים שבורים: לא יודעים, אז לא משנים כלום
+    pictures = [s for s in streams if s.get("codec_type") == "video"
+                and not (s.get("disposition") or {}).get("attached_pic")]
+    return bool(streams) and not pictures
+
+
 def check(media: Media, today: date = None) -> CheckResult:
     today = today or date.today()
     post = media.post or {}
@@ -275,8 +289,13 @@ def check(media: Media, today: date = None) -> CheckResult:
         else:
             reasons.append(f"הפוסט פורסם ב-{shown}.")
 
-    reasons.append("כדי לבדוק אם הסרטון ישן או מוצא מהקשרו, חפשו את תמונות המפתח "
-                   "ב-Google Lens או ב-TinEye ובדקו מתי הופיעו לראשונה.")
+    if no_picture(media.metadata):
+        # קובץ של קול בלבד: אין תמונות מפתח, אז אין מה לחפש בחיפוש תמונות הפוך.
+        # השופט רואה את הסימון הזה ומוריד גם את ההמלצה המקבילה ב"מה לעשות עכשיו"
+        details["no_picture"] = True
+    else:
+        reasons.append("כדי לבדוק אם הסרטון ישן או מוצא מהקשרו, חפשו את תמונות המפתח "
+                       "ב-Google Lens או ב-TinEye ובדקו מתי הופיעו לראשונה.")
 
     # רמזים מהמטא-דאטה: רק לתיעוד ולהסבר, בלי ציון (קל לזייף אותם).
     # ההסבר נכנס בסוף הרשימה, כדי שהסיבה הראשונה (שהשופט מציג) לא תשתנה.
