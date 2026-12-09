@@ -382,3 +382,12 @@ line per group, real failures first. Unknown codes count as real failures (never
 only: no change to scores, colors or the judge. Tests in a new file, including one that finds every
 fixed error code in checker/ and checks that it was sorted on purpose.
 ```
+
+## משימה 38: סבב בדיקה 9 (מבחן נקי למוח גרסה 8 ולרמזים החדשים)
+
+```
+Read AGENTS.md first. Find new fact-checked videos for test round 9 (AI fakes, celebrity deepfakes,
+real videos in a false context, real videos people wrongly called AI, Hebrew news clips), add them to
+tests/labels.csv with round=9, run the benchmark and compare the frozen brains (v8, not retrained),
+and measure the new experimental numbers (cadence, avsync, codec) on a round none of them has seen.
+```
