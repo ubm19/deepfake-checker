@@ -10,6 +10,11 @@ MISSING_FILE = "⚠️ לא מצאנו את הקובץ שהעליתם. נסו ל
 UNEXPECTED = ("⚠️ משהו השתבש אצלנו בזמן הבדיקה. זו תקלה שלנו, לא סימן שהסרטון מזויף. "
               "נסו שוב בעוד דקה.")
 
+# ההודעות כשלא ברור מה לבדוק (ראו input_problem)
+NO_INPUT = "הדביקו קישור לסרטון ולחצו **בדוק**."
+BOTH_INPUTS = ("⚠️ יש כאן גם קישור וגם קובץ שהעליתם, ולא ברור איזה מהם לבדוק. "
+               "מחקו את אחד מהם ולחצו שוב **בדוק**.")
+
 ICONS = {"אדום": "🔴", "צהוב": "🟡", "ירוק": "🟢"}
 
 CHECK_NAMES = {
@@ -89,6 +94,22 @@ def to_markdown(verdict: Verdict, results: dict = None) -> str:
     if results:
         lines += skipped_lines(results)
     return "\n".join(lines)
+
+
+def input_problem(url, video_path):
+    """הודעה בעברית כשלא ברור מה לבדוק, או None כשיש בדיוק דבר אחד: קישור או קובץ.
+
+    הבאג שזה מתקן: התיבות באפליקציה שומרות את מה שהיה בהן. מי שבדק קישור, ואחר כך העלה קובץ
+    (למשל סרטון מוואטסאפ) ולחץ "בדוק", קיבל שוב את התשובה של הקישור הישן, וחשב שזו התשובה
+    על הקובץ. לכן כשיש גם קישור וגם קובץ לא מנחשים: מבקשים למחוק אחד מהם.
+    (app.py גם מוחק לבד את הקישור כשמעלים קובץ, ואת הקובץ כשמדביקים קישור. זו רשת ביטחון.)
+    """
+    has_url = bool((url or "").strip())  # תיבה עם רווחים בלבד = אין קישור
+    if has_url and video_path:
+        return BOTH_INPUTS
+    if not has_url and not video_path:
+        return NO_INPUT
+    return None
 
 
 def error_markdown(exc: BaseException) -> str:
