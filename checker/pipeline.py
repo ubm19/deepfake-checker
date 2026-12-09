@@ -7,6 +7,7 @@ from concurrent.futures import ThreadPoolExecutor
 from . import (brain, check_audio, check_color, check_content, check_fingerprint, check_image, check_local,
                check_motion, check_noise, check_signature, check_source, check_voice, check_watermark)
 from . import check_cadence  # המנוע המתמטי, חלק 5: קצב הפריימים (ניסיוני)
+from . import check_codec  # המנוע המתמטי, חלק 6: פרטי הקידוד של הקובץ (ניסיוני)
 from .gallery import copy_keyframes
 from .judge import decide
 from .preprocess import NOT_A_VIDEO, NotAVideoError, cleanup, nothing_to_check, prepare
@@ -42,6 +43,7 @@ EXPERIMENTAL = {
     "voiceguard": check_audio.make_check("voiceguard"),  # גלאי קול AI, קל ומהיר
     "noise": check_noise.check,  # המנוע המתמטי: הרעש של המצלמה (האם הוא מציית לפיזיקה של חיישן). בלי מודל
     "cadence": check_cadence.check,  # המנוע המתמטי: הקצב של חותמות הזמן ותמונות המפתח. רק ffprobe, בלי מודל
+    "codec": check_codec.check,  # המנוע המתמטי: פרטי הקידוד (תגיות צבע, HDR, תמונות B, הקול). רק מה ש-ffprobe כבר קרא
 }
 
 
