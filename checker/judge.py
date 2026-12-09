@@ -62,6 +62,9 @@ FINGERPRINT = 0.6
 # בכל שמונת הסבבים יחד: 24 מתוך 128 זיופים אדומים, ו-0 מתוך 154 סרטונים אמיתיים.
 # כמו בסימן המים: אדום תמיד דורש שני סימנים שונים. תווית לבד או אורך לבד = צהוב.
 
+# בקובץ של קול בלבד אין תמונות מפתח, אז ההמלצה הזו יורדת (check_source מסמן no_picture, ראו decide)
+KEYFRAME_ACTION = "לחפש את תמונות המפתח בחיפוש תמונות הפוך."
+
 ACTIONS = {
     RED: [
         "לא להעביר הלאה כאילו זה אמיתי.",
@@ -70,7 +73,7 @@ ACTIONS = {
     YELLOW: [
         "לא להעביר הלאה לפני שבודקים.",
         "לחפש את הנושא באתר חדשות אמין.",
-        "לחפש את תמונות המפתח בחיפוש תמונות הפוך.",
+        KEYFRAME_ACTION,
         "גלאי AI, גם שלנו, טועים לפעמים. חשד הוא לא הוכחה.",
     ],
     GREEN: [
@@ -195,5 +198,7 @@ def decide(results: dict) -> Verdict:
         first = source.reasons[0]  # הסיבה על התאריך תמיד ראשונה ב-check_source
         reasons = [first] + [r for r in reasons if r != first][:2]
 
-    return Verdict(color=color, headline=headline,
-                   reasons=reasons, actions=_actions(color, scam, no_evidence and color == YELLOW))
+    actions = _actions(color, scam, no_evidence and color == YELLOW)
+    if source is not None and source.details.get("no_picture"):
+        actions = [a for a in actions if a != KEYFRAME_ACTION]  # קול בלבד: אין תמונות לחפש
+    return Verdict(color=color, headline=headline, reasons=reasons, actions=actions)

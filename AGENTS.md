@@ -65,12 +65,27 @@ so keep changes small, readable and well commented.
 - `check_voice.py` (experimental, math engine part 3, numpy only, on the 16 kHz wav): noise floor in the
   quiet parts, digital silence, how even the pauses are, pitch jitter (autocorrelation), energy above
   4 kHz and spectral flatness. Measures only; background music confuses all of these.
+- `check_avsync.py` (experimental, math engine part 3b, numpy and ffmpeg only): does the sound move with
+  the picture? Ten times a second over the first 20 s it compares how much the picture changes (64x64 gray
+  frames) with how loud the sound is (dB), and saves the correlation at zero lag, the best one within
+  ±0.5 s, that lag (positive = sound after picture), how sharp the peak is, and the number of samples (a
+  bias check: short clips get higher chance peaks, and AI clips are short). The wav forgets when the
+  sound starts, so `start_gap` realigns it from ffprobe. Measures only; music, narration and cuts break it.
 - `check_noise.py` (experimental, math engine part 4, numpy only): the camera's noise, on a 256x256
   crop at full resolution (scaling would erase it). In flat areas: noise strength, how much is
   perfectly clean, noise variance vs brightness (a real sensor has more noise in bright areas),
   temporal and spatial correlation of the noise, kurtosis. Measures only. Result on 172 social-media
   videos: no number holds across rounds; platform compression erases most camera noise (median noise
   is at the 8-bit quantization step). It may still matter for original files uploaded from a phone.
+- `check_cadence.py` (experimental, math engine part 5, numpy + one ffprobe call, no decoding): the
+  rhythm of the frame timestamps and keyframes in the first 90 s. Jitter of the frame intervals,
+  share of intervals more than 5% off, median keyframe interval (GOP) and its spread. Hypothesis:
+  phones record with a variable frame rate and adaptive keyframes, generators encode at an exact
+  constant rate with a fixed GOP; platforms re-encode uploads, which may erase this. Measures only.
+- `check_codec.py` (experimental, math engine part 6, standard library only, no extra ffprobe call): facts
+  about how the file was encoded, from `media.metadata`: color tags, HDR (HLG/PQ), full range, B-frames,
+  audio sample rate (kHz) and channels. Hypothesis: phones write rich stream metadata, generators bare
+  default streams; platforms re-encode uploads, so read it per platform. Measures only.
 - `checker/brain.py` ("the brain", experimental): our own ridge logistic regression in numpy over all
   the math numbers (fingerprint, motion, color, voice noise floor and digital silence, TikTok's AI label), with bits per pixel and the platform (from the URL,
   training only) as control variables that are learned but never affect the score. It runs after the other checks (`pipeline.AFTER`, gets their

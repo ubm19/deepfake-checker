@@ -358,4 +358,15 @@ checker/report.py, sort each error code into one of the three groups and print o
 line per group, real failures first. Unknown codes count as real failures (never hidden). Text
 only: no change to scores, colors or the judge. Tests in a new file, including one that finds every
 fixed error code in checker/ and checks that it was sorted on purpose.
+
+## משימה 35: ההסבר של המוח מציין מה דחף את הציון לכיוון שלו ✅
+
+```
+Read AGENTS.md first. The brain's reason says "הכי השפיע: X" for the number with the largest
+absolute contribution, whatever its sign. On the 251 training videos, in 42 of them X pushed the
+score the other way (e.g. 59% with "file fingerprint", although the fingerprint found no hint and
+lowered the score). Name the largest contribution on the score's side instead: at 50% or more what
+raised the score most, below 50% what lowered it most; if there is none, say nothing. Text only:
+no change to scores, weights, colors or the judge. Tests, including all rows of brain_data.csv.
+
 ```
