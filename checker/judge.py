@@ -122,7 +122,12 @@ def _top_reasons(results: dict, limit: int = 3, min_score: float = None) -> list
         if min_score is not None and (res.fake_score is None or res.fake_score < min_score):
             continue
         strength = 0.0 if res.fake_score is None else abs(res.fake_score - 0.5) * 2 * res.confidence
-        ranked.append((strength, res.error is None, res.reasons[0]))
+        # הסיבה שמסבירה את הציון. בדרך כלל זו הראשונה, אבל בבדיקת המקור, בפוסט ישן עם תווית AI,
+        # הראשונה היא התאריך ("אם מציגים את הסרטון כחדשות של היום, זה הקשר שקרי"), והציון בא מהתווית.
+        # לכן check_source שומר את הסיבה של הציון ב-details["score_reason"] (משימה 41).
+        details = res.details if isinstance(res.details, dict) else {}
+        text = details.get("score_reason") if res.fake_score is not None else None
+        ranked.append((strength, res.error is None, text or res.reasons[0]))
     ranked.sort(key=lambda item: (item[0], item[1]), reverse=True)
     reasons = []
     for _strength, _ok, text in ranked:

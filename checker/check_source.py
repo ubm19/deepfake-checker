@@ -276,6 +276,12 @@ def check(media: Media, today: date = None) -> CheckResult:
         reasons.insert(0, "טיקטוק עצמה מסמנת את הסרטון הזה כ\"נוצר ב-AI\" "
                           "(הסימון של מי שפרסם או של המערכות של טיקטוק).")
 
+    if score is not None:
+        # הסיבה שמסבירה את הציון (התווית של טיקטוק, או תגית כמו #ai). כשהפוסט ישן, התאריך נכנס
+        # לפניה בראש הרשימה (למטה), אז השופט לוקח את הסיבה של הציון מכאן ולא מ-reasons[0].
+        # בלי זה, בדוח של פוסט ישן עם תווית AI הסיבה לצבע לא הופיעה בכלל (משימה 41).
+        details["score_reason"] = reasons[0]
+
     published = _post_date(post) if post else None
     if published:
         age = (today - published).days

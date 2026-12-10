@@ -399,3 +399,16 @@ Read AGENTS.md first. Add the checked videos of test rounds 8 and 9 to tests/bra
 (set=set8, set9) from the benchmark of 9 Dec, add them to train_brain.SET_ORDER, retrain all three
 brains and freeze them for round 10. Check that no real video gets 80% or more without another hint.
 ```
+
+## משימה 41: פוסט ישן עם תווית AI: הסיבה לצבע מופיעה בדוח ✅
+
+```
+Read AGENTS.md first. For a post older than 30 days, check_source puts the date reason first, and the
+judge shows only reasons[0] of each check. So an old post with TikTok's AI label (or #ai) loses the
+label's reason: the red "TikTok label + AI length" shows "...if presented as today's news, it is a false
+context" instead of "TikTok itself marks this video as AI", and the yellow "marked as AI in the post"
+never says which mark. In check_source, save the reason behind the score in details["score_reason"];
+in judge._top_reasons, use it instead of reasons[0] when the check has a score. Text only: no change to
+colors, headlines, actions, scores or thresholds. Tests without videos, including one that compares
+colors and headlines with and without score_reason.
+```
