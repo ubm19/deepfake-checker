@@ -16,7 +16,9 @@ so keep changes small, readable and well commented.
 - `check_source.py` also reads the file's metadata (`metadata_hints`: writer program, device, resolution,
   fps, bitrate, re-encoded or not, a WhatsApp-like guess) into `details["file_meta"]`, with at most one
   Hebrew reason added last, so the first reason (the one the judge shows) never changes. It never gives
-  a score: metadata is easy to fake.
+  a score: metadata is easy to fake. When the post has an AI label, the reason behind the score is also in
+  `details["score_reason"]`, because for an old post `reasons[0]` is the date; the judge shows
+  `score_reason` when a check has one (task 41).
 - `checker/judge.py` `decide(results) -> Verdict` maps scores to a color. The actions say plainly that
   detectors err both ways; a "no evidence" yellow ends with `NO_EVIDENCE_ACTION` (the "liar's dividend":
   calling a real video "AI" is also a claim that needs proof).
